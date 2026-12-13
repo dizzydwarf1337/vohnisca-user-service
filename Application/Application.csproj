@@ -9,6 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
       <PackageReference Include="EdjCase.JsonRpc.Client" Version="6.1.0" />
       <PackageReference Include="FluentValidation" Version="12.1.1" />
       <PackageReference Include="LanguageExt.Core" Version="4.4.9" />

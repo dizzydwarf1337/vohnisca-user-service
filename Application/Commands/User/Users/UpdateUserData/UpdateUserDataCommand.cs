@@ -15,7 +15,9 @@ public class UpdateUserDataCommand : UserRequest<Unit>
 
         public bool IsPrivate { get; set; }
 
-        public byte[] ProfilePicture { get; init; }
+        public string? LibraryImageUrl { get; init; }
+
+        public byte[]? ProfilePicture { get; init; }
 
         public string? ProfilePictureContentType { get; init; }
     }

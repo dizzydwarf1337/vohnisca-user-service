@@ -41,9 +41,15 @@ public class DeleteProfilePictureCommandHandler : IRequestHandler<DeleteProfileP
 
     private async Task<Either<Error, Domain.Models.Users.User>> DeleteProfilePicture(Domain.Models.Users.User user,
         CancellationToken token)
-        => await _blobStorage.DeleteFileAsync(StorageFileKey.ExtractKeyFromUrl(user.ProfilePicturePath), token)
+    {
+        if (!Uri.TryCreate(user.ProfilePicturePath, UriKind.Absolute, out var uri) ||
+            !uri.AbsolutePath.TrimStart('/').StartsWith($"avatars/{user.Id}-", StringComparison.Ordinal))
+            return user.SetProfilePicture(string.Empty);
+
+        return await _blobStorage.DeleteFileAsync(StorageFileKey.ExtractKeyFromUrl(user.ProfilePicturePath), token)
             .MapAsync(_ => user)
             .BindAsync(u => u.SetProfilePicture(string.Empty));
+    }
 
     private async Task<Either<Error, Unit>> Publish(Domain.Models.Users.User user, CancellationToken token)
     {
