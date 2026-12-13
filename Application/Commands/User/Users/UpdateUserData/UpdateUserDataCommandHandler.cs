@@ -1,4 +1,3 @@
-using Application.Core.Storage;
 using Application.Events;
 using Application.Interfaces.Storage;
 using Domain.Interfaces.Users;
@@ -27,13 +26,26 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
 
     public async Task<Either<Error, Unit>> Handle(UpdateUserDataCommand command, CancellationToken cancellationToken)
     {
-        return await CheckUserName(command.UserData.UserName, command.AuthorizeData.UserId, cancellationToken)
+        string? previous = null;
+        var result = await CheckUserName(command.UserData.UserName, command.AuthorizeData.UserId, cancellationToken)
             .BindAsync(_ => GetUser(command.AuthorizeData.UserId, cancellationToken))
-            .BindAsync(u => UploadProfilePicture(command, u, cancellationToken))
+            .BindAsync(u =>
+            {
+                if (command.UserData.ProfilePicture is { Length: > 0 } || command.UserData.LibraryImageUrl != null)
+                    previous = u.ProfilePicturePath;
+                return UploadProfilePicture(command, u, cancellationToken);
+            })
             .BindAsync(u => u.UpdateUserData(command.UserData.UserName, command.UserData.Bio))
             .BindAsync(u => u.SetProfileVisibility(command.UserData.IsPrivate))
             .BindAsync(u => _userRepository.UpdateAsync(u, cancellationToken))
             .BindAsync(u => Publish(u, cancellationToken));
+        if (result.IsRight && Uri.TryCreate(previous, UriKind.Absolute, out var previousUri))
+        {
+            var key = previousUri.AbsolutePath.TrimStart('/');
+            if (key.StartsWith($"avatars/{command.AuthorizeData.UserId}-", StringComparison.Ordinal))
+                await _blobStorage.DeleteFileAsync(key, cancellationToken);
+        }
+        return result;
     }
 
     private async Task<Either<Error, Unit>> CheckUserName(string userName, Guid userId, CancellationToken token)
@@ -58,14 +70,19 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
         Domain.Models.Users.User user,
         CancellationToken token)
     {
+        if (request.UserData.LibraryImageUrl is { } url)
+        {
+            if (request.UserData.ProfilePicture != null ||
+                !ImageUploads.PreparedPicture.LibraryUrl(url, Environment.GetEnvironmentVariable("R2_PUBLIC_BASE_URL")))
+                return Error.New("Invalid library portrait.");
+            return user.SetProfilePicture(url);
+        }
         if (request.UserData.ProfilePicture is null or { Length: 0 })
             return user;
 
-        if (!string.IsNullOrEmpty(user.ProfilePicturePath))
-        {
-            var existingKey = StorageFileKey.ExtractKeyFromUrl(user.ProfilePicturePath);
-            await _blobStorage.DeleteFileAsync(existingKey, token);
-        }
+        if (!ImageUploads.PreparedPicture.Valid(request.UserData.ProfilePicture,
+                request.UserData.ProfilePictureContentType))
+            return Error.New("Expected a single optimized WebP avatar from the gateway.");
 
         using var stream = new MemoryStream(request.UserData.ProfilePicture);
 
