@@ -1,5 +1,6 @@
 using System.Reflection;
 using Application.Core.Mediatr.Requests;
+using Domain.Common;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
@@ -24,12 +25,12 @@ public class UserAuthorizationBehavior<TRequest, TResponse> : IPipelineBehavior<
         var user = httpContext?.User;
 
         if (user == null || user.Identity is null || !user.Identity.IsAuthenticated)
-            return CreateErrorResponse(Error.New(401, "Authentication required."));
+            return CreateErrorResponse(Refusal.Unauthorized("Authentication required."));
 
         var userIdClaim = user.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
         
         if (userIdClaim == null || !Guid.TryParse(userIdClaim.Value, out var userId))
-            return CreateErrorResponse(Error.New(401, "Invalid or missing user identifier claim."));
+            return CreateErrorResponse(Refusal.Unauthorized("Invalid or missing user identifier claim."));
 
         var roleClaim = user.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value ?? "user";
 

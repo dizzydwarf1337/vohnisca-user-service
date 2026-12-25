@@ -32,7 +32,7 @@ public static class AppServices
             JsonSerializerSettings = new JsonSerializerOptions
             {
                 WriteIndented = true,
-                MaxDepth = 10,
+                MaxDepth = 32,
                 PropertyNameCaseInsensitive = true,
                 Converters =
                 {

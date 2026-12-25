@@ -1,3 +1,4 @@
+using Domain.Common;
 using Domain.Models.Users.Enums;
 using LanguageExt;
 using LanguageExt.Common;
@@ -25,7 +26,7 @@ public class FriendRequest
     public static Either<Error, FriendRequest> Create(Guid sentBy, Guid sentTo)
     {
         if (sentBy == sentTo)
-            return Error.New("You cannot send friend request to yourself");
+            return Refusal.RequestToYourself;
 
         return new FriendRequest
         {
@@ -39,9 +40,9 @@ public class FriendRequest
     public Either<Error, FriendRequest> Accept()
     {
         if (Status == FriendRequestStatus.Accepted)
-            return Error.New("Friend request already accepted.");
+            return Refusal.RequestDecided("Friend request already accepted.");
         if (Status != FriendRequestStatus.Pending)
-            return Error.New("You cannot accept non pending request.");
+            return Refusal.RequestDecided("You cannot accept non pending request.");
         
         StatusChangedAt = DateTime.UtcNow;
         Status = FriendRequestStatus.Accepted;
@@ -51,9 +52,9 @@ public class FriendRequest
     public Either<Error, FriendRequest> Reject()
     {
         if (Status == FriendRequestStatus.Rejected)
-            return Error.New("Friend request already rejected.");
+            return Refusal.RequestDecided("Friend request already rejected.");
         if (Status != FriendRequestStatus.Pending)
-            return Error.New("You cannot reject non pending request.");
+            return Refusal.RequestDecided("You cannot reject non pending request.");
         
         StatusChangedAt = DateTime.UtcNow;
         Status = FriendRequestStatus.Rejected;
@@ -63,9 +64,9 @@ public class FriendRequest
     public Either<Error, FriendRequest> Cancel()
     {
         if (Status == FriendRequestStatus.Cancelled)
-            return Error.New("Friend request already cancelled.");
+            return Refusal.RequestDecided("Friend request already cancelled.");
         if (Status != FriendRequestStatus.Pending)
-            return Error.New("You cannot cancel non pending request.");
+            return Refusal.RequestDecided("You cannot cancel non pending request.");
 
         StatusChangedAt = DateTime.UtcNow;
         Status = FriendRequestStatus.Cancelled;
@@ -75,9 +76,9 @@ public class FriendRequest
     public Either<Error, FriendRequest> Delete()
     {
         if (Status == FriendRequestStatus.Deleted)
-            return Error.New("Friend request not found.");
+            return Refusal.RequestNotFound("Friend request not found.");
         if (Status == FriendRequestStatus.Pending)
-            return Error.New("You cannot delete pending request.");
+            return Refusal.RequestStillPending;
 
         StatusChangedAt = DateTime.UtcNow;
         Status = FriendRequestStatus.Deleted;

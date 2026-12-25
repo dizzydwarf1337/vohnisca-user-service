@@ -10,6 +10,7 @@ COPY ["api/api.csproj", "api/"]
 COPY ["Domain/Domain.csproj", "Domain/"]
 COPY ["Persistence/Persistence.csproj", "Persistence/"]
 COPY ["Application/Application.csproj", "Application/"]
+COPY ["Tests/Tests.csproj", "Tests/"]
 
 RUN dotnet restore "vohnisca-user-service.sln"
 

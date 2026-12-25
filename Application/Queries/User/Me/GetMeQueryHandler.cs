@@ -1,3 +1,4 @@
+using Domain.Common;
 using Domain.Interfaces.Users;
 using LanguageExt;
 using LanguageExt.Common;
@@ -15,7 +16,7 @@ public class GetMeQueryHandler : IRequestHandler<GetMeQuery, Either<Error, GetMe
     public async Task<Either<Error, GetMeQuery.Result>> Handle(GetMeQuery request, CancellationToken cancellationToken)
     {
         return await _repository.GetByIdAsync(request.AuthorizeData.UserId, cancellationToken)
-            .ToEitherAsync(Error.New(404, "User nor found"))
+            .ToEitherAsync(Refusal.MeNotFound)
             .Bind(u => u.Seen().ToAsync())
             .Map(FillUserData);
     }

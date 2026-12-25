@@ -1,4 +1,5 @@
 using System.Reflection;
+using Domain.Common;
 using MediatR;
 using Serilog;
 using LanguageExt.Common;
@@ -20,7 +21,7 @@ public class ExceptionBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest
         catch (Exception ex)
         {
             Log.Error(ex, "Unhandled exception occurred during request {RequestName}.", typeof(TRequest).Name);
-            var error = Error.New(500, "An unexpected error occurred.");
+            Error error = DomainError.Of("common.unexpected", "An unexpected error occurred.", 500);
             var implicitOp = typeof(TResponse).GetMethod(
                 "op_Implicit",
                 BindingFlags.Static | BindingFlags.Public,

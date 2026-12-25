@@ -1,5 +1,6 @@
 using Application.Core.Extensions;
 using Application.Events;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using Domain.Models.Users.Enums;
@@ -40,11 +41,11 @@ public class AcceptFriendRequestCommandHandler : IRequestHandler<AcceptFriendReq
         var request = (await _friendRequestRepository.GetByIdAsync(id, token)).Value();
 
         if (request == null)
-            return Error.New("Friend request does not exist");
+            return Refusal.RequestNotFound("Friend request does not exist");
         if (request.Status != FriendRequestStatus.Pending)
-            return Error.New("Request was accepted or rejected");
+            return Refusal.RequestDecided("Request was accepted or rejected");
         if (request.SentTo != userId)
-            return Error.New("Friend request not found");
+            return Refusal.RequestNotFound("Friend request not found");
 
         return request;
     }
@@ -57,7 +58,7 @@ public class AcceptFriendRequestCommandHandler : IRequestHandler<AcceptFriendReq
             .FirstOrDefaultAsync(x => x.Id == secondId, token);
 
         if (firstUser == null || secondUser == null)
-            return Error.New("Error while adding new friend");
+            return Refusal.FriendNotAdded;
 
         return await firstUser.AddFriend(secondUser)
             .BindAsync(_ => _userRepository.UpdateAsync(firstUser, token))
