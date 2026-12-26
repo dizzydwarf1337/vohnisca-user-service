@@ -1,4 +1,5 @@
 using Application.Core.Extensions;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using LanguageExt;
@@ -29,7 +30,7 @@ public class CancelFriendRequestCommandHandler : IRequestHandler<CancelFriendReq
         var request = (await _friendRequestRepository.GetByIdAsync(id, token)).Value();
 
         if (request == null || request.SentBy != userId)
-            return Error.New("Friend request not found.");
+            return Refusal.RequestNotFound("Friend request not found.");
 
         return request;
     }

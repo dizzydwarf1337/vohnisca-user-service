@@ -1,0 +1,98 @@
+{
+  "common.unauthorized": {
+    "en": "Unauthorized",
+    "args": []
+  },
+  "common.unexpected": {
+    "en": "An unexpected error occurred",
+    "args": []
+  },
+  "common.with-reason": {
+    "en": "{subject}: {reason}",
+    "args": [
+      "subject",
+      "reason"
+    ]
+  },
+  "friend-request.already-decided": {
+    "en": "Request was accepted or rejected",
+    "args": []
+  },
+  "friend-request.already-exists": {
+    "en": "Pending friend request already exists",
+    "args": []
+  },
+  "friend-request.not-found": {
+    "en": "Friend request not found",
+    "args": []
+  },
+  "friend-request.still-pending": {
+    "en": "You cannot delete pending request.",
+    "args": []
+  },
+  "friend-request.to-yourself": {
+    "en": "You cannot send friend request to yourself",
+    "args": []
+  },
+  "friend.already-friends": {
+    "en": "You are already friends",
+    "args": []
+  },
+  "friend.not-found": {
+    "en": "Friend not found",
+    "args": []
+  },
+  "friend.not-friends": {
+    "en": "Users are not friends",
+    "args": []
+  },
+  "image.not-optimized": {
+    "en": "Expected a single optimized WebP avatar from the gateway.",
+    "args": []
+  },
+  "image.unavailable": {
+    "en": "Invalid library portrait.",
+    "args": []
+  },
+  "user.name-taken": {
+    "en": "Username already taken",
+    "args": []
+  },
+  "user.not-found": {
+    "en": "User not found",
+    "args": []
+  },
+  "user.private": {
+    "en": "User account is private",
+    "args": []
+  },
+  "user.unavailable": {
+    "en": "User does not exist or has been blocked",
+    "args": []
+  },
+  "validation.failed": {
+    "en": "Validation failed",
+    "args": []
+  },
+  "validation.invalid": {
+    "en": "The value is invalid",
+    "args": []
+  },
+  "validation.out-of-range": {
+    "en": "The value is out of range",
+    "args": [
+      "min",
+      "max"
+    ]
+  },
+  "validation.required": {
+    "en": "The field is required",
+    "args": []
+  },
+  "validation.too-long": {
+    "en": "The text is too long",
+    "args": [
+      "max"
+    ]
+  }
+}

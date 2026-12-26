@@ -1,6 +1,7 @@
 using Application.Core.Storage;
 using Application.Events;
 using Application.Interfaces.Storage;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using LanguageExt;
 using LanguageExt.Common;
@@ -36,7 +37,7 @@ public class DeleteProfilePictureCommandHandler : IRequestHandler<DeleteProfileP
     private async Task<Either<Error, Domain.Models.Users.User>> GetUser(Guid userId, CancellationToken token)
     {
         return await _userRepository.GetByIdAsync(userId, token)
-            .ToEitherAsync(Error.New("User not found"));
+            .ToEitherAsync(Refusal.UserNotFound);
     }
 
     private async Task<Either<Error, Domain.Models.Users.User>> DeleteProfilePicture(Domain.Models.Users.User user,

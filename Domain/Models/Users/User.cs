@@ -1,3 +1,4 @@
+using Domain.Common;
 using Domain.Models.Chats;
 using Domain.Models.Notifications;
 using Domain.Models.Users.Enums;
@@ -83,7 +84,7 @@ public class User
     public Either<Error, User> AddFriend(User user)
     {
         if (Friends.Contains(user))
-            return Error.New("Users already friends");
+            return Refusal.UsersAreFriends;
 
         Friends.Add(user);
         if (!user.Friends.Contains(this))
@@ -95,7 +96,7 @@ public class User
     public Either<Error, User> RemoveFriend(User user)
     {
         if (!Friends.Contains(user))
-            return Error.New("Users are not friends");
+            return Refusal.NotFriends;
 
         Friends.Remove(user);
         if (user.Friends.Contains(this))

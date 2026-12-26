@@ -31,6 +31,10 @@ PostgreSQL). Вход — JSON-RPC от gateway; профиль создаётс
   Validation → UserAuthorization/AdminAuthorization → Exception.
 - Методы: User (GetMe, UpdateUserData, GetUser, DeleteProfilePicture), FriendRequests (Send/Accept/
   Reject/Cancel/Delete), Friends (GetFriends, DeleteFriend).
+- **Отказ как данные**: рядом с английским текстом ответ несёт `ErrorCode`, `Args` и `FieldErrors` (`RpcResponse`). Отказы
+  собраны в `Domain/Common/Refusal.cs`; `Message`, `DomainError` и `Invalid` - копии файлов мастерской, правятся там же.
+  Новый код вносится в `Tests/errors-user.json`, его сверяет `RefusalTests`; `Error.New(text)` доходит до человека как
+  `common.unexpected`.
 - Картинки профиля — через `IBlobStorage` (blob-хранилище), не в БД.
 - Строка подключения к PostgreSQL — из env docker-compose (`ConnectionStrings__DefaultConnection`), не хардкодь.
 

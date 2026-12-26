@@ -41,7 +41,8 @@ public static class LanguageExtExtensions
 
     public static T? Value<T>(this Option<T> option)
     {
-        return option.Match(
+        // Match throws on a null result.
+        return option.MatchUnsafe(
             Some: x => x,
             None: () => default(T)
         );

@@ -1,4 +1,5 @@
 using Application.Core.Responses;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using LanguageExt;
 using LanguageExt.Common;
@@ -23,7 +24,7 @@ public class
             .FirstOrDefaultAsync(u => u.Id == request.AuthorizeData.UserId, cancellationToken);
 
         if (user is null)
-            return Error.New("User not found");
+            return Refusal.UserNotFound;
 
         var totalCount = user.Friends.Count;
         var pagesCount = (int)Math.Ceiling(totalCount / (double)request.Pagination.PageSize);

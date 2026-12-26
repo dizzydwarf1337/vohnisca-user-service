@@ -1,4 +1,5 @@
 using Application.Core.Extensions;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using LanguageExt;
@@ -31,9 +32,9 @@ public class DeleteFriendRequestCommandHandler : IRequestHandler<DeleteFriendReq
         var request = (await _friendRequestRepository.GetByIdAsync(id, token)).Value();
 
         if (request == null)
-            return Error.New("Friend request not found.");
+            return Refusal.RequestNotFound("Friend request not found.");
         if (request.SentBy != userId && request.SentTo != userId)
-            return Error.New("Friend request not found.");
+            return Refusal.RequestNotFound("Friend request not found.");
 
         return request;
     }

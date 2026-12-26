@@ -1,5 +1,6 @@
 using Application.Events;
 using Application.Interfaces.Storage;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using LanguageExt;
 using LanguageExt.Common;
@@ -55,14 +56,14 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
                 .AnyAsync(x => string.Equals(x.UserName, userName.Trim()) && x.Id != userId, token);
 
         return userNameExists
-            ? Error.New("Username already taken")
+            ? Refusal.NameTaken
             : Unit.Default;
     }
 
     private async Task<Either<Error, Domain.Models.Users.User>> GetUser(Guid userId, CancellationToken token)
     {
         return await _userRepository.GetByIdAsync(userId, token)
-            .ToEitherAsync(Error.New("User not found"));
+            .ToEitherAsync(Refusal.UserNotFound);
     }
 
     private async Task<Either<Error, Domain.Models.Users.User>> UploadProfilePicture(
@@ -74,7 +75,7 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
         {
             if (request.UserData.ProfilePicture != null ||
                 !ImageUploads.PreparedPicture.LibraryUrl(url, Environment.GetEnvironmentVariable("R2_PUBLIC_BASE_URL")))
-                return Error.New("Invalid library portrait.");
+                return Refusal.LibraryPortrait;
             return user.SetProfilePicture(url);
         }
         if (request.UserData.ProfilePicture is null or { Length: 0 })
@@ -82,7 +83,7 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
 
         if (!ImageUploads.PreparedPicture.Valid(request.UserData.ProfilePicture,
                 request.UserData.ProfilePictureContentType))
-            return Error.New("Expected a single optimized WebP avatar from the gateway.");
+            return Refusal.NotOptimized;
 
         using var stream = new MemoryStream(request.UserData.ProfilePicture);
 

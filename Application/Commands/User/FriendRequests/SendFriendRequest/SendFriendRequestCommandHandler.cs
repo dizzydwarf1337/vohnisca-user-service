@@ -1,4 +1,5 @@
 using Application.Core.Extensions;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using Domain.Models.Users.Enums;
@@ -41,7 +42,7 @@ public class SendFriendRequestCommandHandler : IRequestHandler<SendFriendRequest
 
         return user is not null
             ? user.Id
-            : Error.New("User does not exist or has been blocked");
+            : Refusal.UserUnavailable;
     }
 
     private async Task<Either<Error, Unit>> CheckAlreadyFriends(Guid firstUserId, Guid secondUserId,
@@ -50,9 +51,9 @@ public class SendFriendRequestCommandHandler : IRequestHandler<SendFriendRequest
         var userOpt = await _userRepository.GetByIdAsync(firstUserId, token);
 
         return userOpt
-            .ToEither(Error.New("User not found"))
+            .ToEither(Refusal.UserNotFound)
             .Bind(user => user.Friends.Any(f => f.Id == secondUserId)
-                ? Prelude.Left<Error, Unit>(Error.New("You are already friends"))
+                ? Prelude.Left<Error, Unit>(Refusal.YouAreFriends)
                 : Prelude.Right<Error, Unit>(Unit.Default));
     }
 
@@ -69,6 +70,6 @@ public class SendFriendRequestCommandHandler : IRequestHandler<SendFriendRequest
 
         return request is null
             ? sentTo
-            : Error.New("Pending friend request already exists");
+            : Refusal.RequestExists;
     }
 }

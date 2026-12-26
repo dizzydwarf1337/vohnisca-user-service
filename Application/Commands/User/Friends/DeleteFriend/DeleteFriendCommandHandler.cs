@@ -1,4 +1,5 @@
 using Application.Events;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using LanguageExt;
 using LanguageExt.Common;
@@ -33,7 +34,7 @@ public class DeleteFriendCommandHandler : IRequestHandler<DeleteFriendCommand, E
             .Include(x => x.Friends).SingleOrDefaultAsync(x => x.Id == userId, token);
 
         return user is null
-            ? Error.New("User not found")
+            ? Refusal.UserNotFound
             : user;
     }
 
@@ -44,7 +45,7 @@ public class DeleteFriendCommandHandler : IRequestHandler<DeleteFriendCommand, E
             .SingleOrDefaultAsync(x => x.Id == friendId, token);
 
         if (friend == null)
-            return Error.New("Friend not found");
+            return Refusal.FriendNotFound;
 
         return await user.RemoveFriend(friend)
             .BindAsync(_ => _userRepository.UpdateAsync(user, token));

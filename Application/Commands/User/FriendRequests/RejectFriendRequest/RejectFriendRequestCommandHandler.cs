@@ -1,4 +1,5 @@
 using Application.Core.Extensions;
+using Domain.Common;
 using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using Domain.Models.Users.Enums;
@@ -30,11 +31,11 @@ public class RejectFriendRequestCommandHandler : IRequestHandler<RejectFriendReq
         var request = (await _friendRequestRepository.GetByIdAsync(id, token)).Value();
 
         if (request == null)
-            return Error.New("Friend request does not exist");
+            return Refusal.RequestNotFound("Friend request does not exist");
         if (request.Status != FriendRequestStatus.Pending)
-            return Error.New("Request was accepted or rejected");
+            return Refusal.RequestDecided("Request was accepted or rejected");
         if (request.SentTo != userId)
-            return Error.New("Friend request not found");
+            return Refusal.RequestNotFound("Friend request not found");
 
         return request;
     }
