@@ -92,11 +92,12 @@ public class RefusalTests
     {
         var users = DispatchProxy.Create<IUserRepository, Empty<User>>();
         var user = Refused(await new GetUserQueryHandler(users).Handle(new() { Id = Guid.NewGuid() }, default));
-        Assert.Equal("user.not-found", user.ErrorCode);
+        Assert.Equal(("user.not-found", 404), (user.ErrorCode, user.Code));
 
         var requests = DispatchProxy.Create<IFriendRequestRepository, Empty<FriendRequest>>();
         var command = new RejectFriendRequestCommand { Id = Guid.NewGuid(), AuthorizeData = new(Guid.NewGuid(), "", "") };
-        Assert.Equal("friend-request.not-found", Refused(await new RejectFriendRequestCommandHandler(requests).Handle(command, default)).ErrorCode);
+        var request = Refused(await new RejectFriendRequestCommandHandler(requests).Handle(command, default));
+        Assert.Equal(("friend-request.not-found", 404), (request.ErrorCode, request.Code));
     }
 
     [Fact]

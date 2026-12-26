@@ -12,7 +12,7 @@ public static class Refusal
 
     public static Error Unauthorized(string text) => DomainError.Of(new Message("common.unauthorized", text), 401);
 
-    public static readonly Error UserNotFound = DomainError.Of("user.not-found", "User not found", NoStatus);
+    public static readonly Error UserNotFound = DomainError.Of("user.not-found", "User not found", 404);
     public static readonly Error MeNotFound = DomainError.Of("user.not-found", "User nor found", 404);
     public static readonly Error UserUnavailable = DomainError.Of("user.unavailable", "User does not exist or has been blocked", NoStatus);
     public static readonly Error UserPrivate = DomainError.Of("user.private", "User account is private", NoStatus);
@@ -31,7 +31,7 @@ public static class Refusal
     public static readonly Error RequestExists = DomainError.Of("friend-request.already-exists", "Pending friend request already exists", NoStatus);
     public static readonly Error RequestStillPending = DomainError.Of("friend-request.still-pending", "You cannot delete pending request.", NoStatus);
 
-    public static Error RequestNotFound(string text) => DomainError.Of(new Message("friend-request.not-found", text), NoStatus);
+    public static Error RequestNotFound(string text) => DomainError.Of(new Message("friend-request.not-found", text), 404);
 
     // Accepted, rejected, withdrawn or deleted: nothing is left to decide.
     public static Error RequestDecided(string text) => DomainError.Of(new Message("friend-request.already-decided", text), NoStatus);
