@@ -1,13 +1,17 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using api.Core.Configuration.Middleware;
+using Application.Commands.User.FriendRequests.RejectFriendRequest;
 using Application.Commands.User.FriendRequests.SendFriendRequest;
 using Application.Commands.User.Users.UpdateUserData;
 using Application.Core.Mediatr.Behaviors;
 using Application.Core.Responses;
 using Application.Queries.User.FriendRequests.GetFriends;
+using Application.Queries.User.GetUser;
 using Domain.Common;
+using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using EdjCase.JsonRpc.Router;
 using FluentValidation;
@@ -73,6 +77,26 @@ public class RefusalTests
         Assert.Equal("friend-request.still-pending", Refused(Pending().Delete()).ErrorCode);
         var me = Guid.NewGuid();
         Assert.Equal("friend-request.to-yourself", Refused(FriendRequest.Create(me, me)).ErrorCode);
+    }
+
+    // A repository where nothing is found, whatever is asked by its id.
+    public class Empty<T> : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name == "GetByIdAsync"
+            ? Task.FromResult(Option<T>.None)
+            : throw new NotSupportedException(method.Name);
+    }
+
+    [Fact]
+    public async Task WhatIsNotThere_IsNotFound_NotAFailureOfOurs()
+    {
+        var users = DispatchProxy.Create<IUserRepository, Empty<User>>();
+        var user = Refused(await new GetUserQueryHandler(users).Handle(new() { Id = Guid.NewGuid() }, default));
+        Assert.Equal("user.not-found", user.ErrorCode);
+
+        var requests = DispatchProxy.Create<IFriendRequestRepository, Empty<FriendRequest>>();
+        var command = new RejectFriendRequestCommand { Id = Guid.NewGuid(), AuthorizeData = new(Guid.NewGuid(), "", "") };
+        Assert.Equal("friend-request.not-found", Refused(await new RejectFriendRequestCommandHandler(requests).Handle(command, default)).ErrorCode);
     }
 
     [Fact]
