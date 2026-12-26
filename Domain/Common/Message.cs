@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -19,6 +20,23 @@ public sealed record Message(string? Code, string Text, IReadOnlyDictionary<stri
 
     // Text with nothing put in is a string to the compiler, never a MessageText.
     public static Message Of(string code, string text) => new(code, text);
+
+    // Text nobody has given a code yet: the client shows it as it is.
+    [return: NotNullIfNotNull(nameof(text))]
+    public static implicit operator Message?(string? text) => text is null ? null : new(null, text);
+
+    // A line put together piece by piece. The English is glued as it is; the client puts the spaces between the parts itself.
+    public static Message operator +(Message left, Message right)
+        => left.Text.Length == 0 ? right : right.Text.Length == 0 ? left : Joined("log.join", "", [left, right]);
+
+    // Several lines said at once.
+    public static Message Lines(IReadOnlyList<Message> lines) => lines.Count == 1 ? lines[0] : Joined("log.lines", "\n", lines);
+
+    private static Message Joined(string code, string between, IReadOnlyList<Message> pieces)
+        => new(code, string.Join(between, pieces), new Dictionary<string, MessageArg>
+        {
+            ["parts"] = new ListArg(pieces.SelectMany(p => p.Code == code && p.Args?["parts"] is ListArg inner ? inner.Items : [p]).ToList()),
+        });
 }
 
 /// <summary>What a message may carry, and nothing else: a number, text a person wrote, a name, a term, a message, a list of these.</summary>
@@ -35,7 +53,9 @@ public abstract record MessageArg
     public static implicit operator MessageArg(int value) => new NumberArg(value);
     public static implicit operator MessageArg(decimal value) => new NumberArg(value);
     public static implicit operator MessageArg(double value) => new NumberArg((decimal)value);
-    public static implicit operator MessageArg(string? value) => new TextArg(value ?? string.Empty);
+    // No text is no arg, as with a Message: a reason that isn't there mustn't look like one.
+    [return: NotNullIfNotNull(nameof(value))]
+    public static implicit operator MessageArg?(string? value) => value is null ? null : new TextArg(value);
     public static implicit operator MessageArg(MessageArg[] items) => new ListArg(items);
 }
 
@@ -89,10 +109,11 @@ public readonly struct MessageText
 
     public void AppendLiteral(string text) => _text.Append(text);
 
-    public void AppendFormatted(MessageArg value, string format)
+    // Nothing in a hole reads as empty text. The arg stays: the client's phrase for the code asks for it by name.
+    public void AppendFormatted(MessageArg? value, string format)
     {
-        _text.Append(value.Text);
-        _args[format] = value;
+        _text.Append(value?.Text);
+        _args[format] = value ?? new TextArg(string.Empty);
     }
 
     public override string ToString() => _text.ToString();
@@ -109,7 +130,7 @@ public sealed class MessageArgConverter<T> : JsonConverter<T> where T : MessageA
     private static MessageArg Of(JsonElement json) => json.ValueKind switch
     {
         JsonValueKind.Number => json.GetDecimal(),
-        JsonValueKind.String => json.GetString(),
+        JsonValueKind.String => json.GetString()!,
         JsonValueKind.Array => json.EnumerateArray().Select(Of).ToArray(),
         JsonValueKind.Object when Text(json, "term") is { } term => new Term(term, term),
         JsonValueKind.Object when Text(json, "text") is { } text => new Message(Text(json, "code"), text,
