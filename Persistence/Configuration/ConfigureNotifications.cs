@@ -29,5 +29,10 @@ public class ConfigureNotifications : IEntityTypeConfiguration<Notification>
             .WithMany(u => u.Notifications)
             .HasForeignKey(n => n.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(n => n.Actor)
+            .WithMany()
+            .HasForeignKey(n => n.ActorId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

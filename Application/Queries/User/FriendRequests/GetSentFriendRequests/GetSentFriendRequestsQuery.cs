@@ -9,9 +9,15 @@ public class GetSentFriendRequestsQuery : UserRequest<PaginationResponse<GetSent
 {
     public PaginationSpecification Pagination { get; set; }
 
+    // Without the ones decided already.
+    public bool OnlyPending { get; set; }
+
+    // UserId, UserName and ProfilePicturePath are of the other one.
     public record FriendRequest(
         Guid Id,
+        Guid UserId,
         string UserName,
+        string ProfilePicturePath,
         FriendRequestStatus Status,
         DateTime SentAt,
         DateTime? StatusChangedAt);

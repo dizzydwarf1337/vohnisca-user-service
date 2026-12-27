@@ -18,6 +18,9 @@ public static class Refusal
     public static readonly Error UserPrivate = DomainError.Of("user.private", "User account is private", NoStatus);
     public static readonly Error NameTaken = DomainError.Of("user.name-taken", "Username already taken", NoStatus).At("userData.userName");
 
+    public static readonly Error Forbidden = DomainError.Of("common.forbidden", "Only administrators are allowed to perform this action.", 403);
+    public static readonly Error StatsHidden = DomainError.Of("user.stats-hidden", "The user hides their statistics", 403);
+    public static readonly Error BlockYourself = DomainError.Of("user.block-yourself", "You cannot block yourself", NoStatus);
     public static readonly Error LibraryPortrait = DomainError.Of("image.unavailable", "Invalid library portrait.", NoStatus).At("userData.libraryImageUrl");
     public static readonly Error NotOptimized = DomainError.Of("image.not-optimized", "Expected a single optimized WebP avatar from the gateway.", NoStatus).At("userData.profilePicture");
 
@@ -30,6 +33,15 @@ public static class Refusal
     public static readonly Error RequestToYourself = DomainError.Of("friend-request.to-yourself", "You cannot send friend request to yourself", NoStatus);
     public static readonly Error RequestExists = DomainError.Of("friend-request.already-exists", "Pending friend request already exists", NoStatus);
     public static readonly Error RequestStillPending = DomainError.Of("friend-request.still-pending", "You cannot delete pending request.", NoStatus);
+
+    // Not told apart from a block: the one blocked isn't told of it.
+    public static readonly Error RequestsClosed = DomainError.Of("friend-request.closed", "This user does not take friend requests", 403);
+
+    public static readonly Error ChatNotFound = DomainError.Of("chat.not-found", "Chat not found", 404);
+    public static readonly Error MessageNotFound = DomainError.Of("chat.message-not-found", "Message not found", 404);
+    public static readonly Error MessagesToFriendsOnly = DomainError.Of("chat.friends-only", "You can only message your friends", 403);
+
+    public static readonly Error NotificationNotFound = DomainError.Of("notification.not-found", "Notification not found", 404);
 
     public static Error RequestNotFound(string text) => DomainError.Of(new Message("friend-request.not-found", text), 404);
 

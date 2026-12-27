@@ -1,7 +1,7 @@
 using Application.Events;
+using Application.Interfaces.Data;
 using Application.Interfaces.Storage;
 using Domain.Common;
-using Domain.Interfaces.Users;
 using LanguageExt;
 using LanguageExt.Common;
 using MassTransit;
@@ -13,14 +13,14 @@ namespace Application.Commands.User.Users.UpdateUserData;
 
 public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataCommand, Either<Error, Unit>>
 {
-    private readonly IUserRepository _userRepository;
+    private readonly IUserData _data;
     private readonly IBlobStorage _blobStorage;
     private readonly IPublishEndpoint _publishEndpoint;
 
-    public UpdateUserDataCommandHandler(IUserRepository userRepository, IBlobStorage blobStorage,
+    public UpdateUserDataCommandHandler(IUserData data, IBlobStorage blobStorage,
         IPublishEndpoint publishEndpoint)
     {
-        _userRepository = userRepository;
+        _data = data;
         _blobStorage = blobStorage;
         _publishEndpoint = publishEndpoint;
     }
@@ -38,8 +38,7 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
             })
             .BindAsync(u => u.UpdateUserData(command.UserData.UserName, command.UserData.Bio))
             .BindAsync(u => u.SetProfileVisibility(command.UserData.IsPrivate))
-            .BindAsync(u => _userRepository.UpdateAsync(u, cancellationToken))
-            .BindAsync(u => Publish(u, cancellationToken));
+            .BindAsync(u => Save(u, cancellationToken));
         if (result.IsRight && Uri.TryCreate(previous, UriKind.Absolute, out var previousUri))
         {
             var key = previousUri.AbsolutePath.TrimStart('/');
@@ -51,9 +50,9 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
 
     private async Task<Either<Error, Unit>> CheckUserName(string userName, Guid userId, CancellationToken token)
     {
-        var userNameExists =
-            await _userRepository.GetAllEntities()
-                .AnyAsync(x => string.Equals(x.UserName, userName.Trim()) && x.Id != userId, token);
+        // As a friend request finds people by it: "Lira" and "lira" would be one and the same.
+        var name = userName.Trim().ToLower();
+        var userNameExists = await _data.Users.AnyAsync(x => x.UserName.ToLower() == name && x.Id != userId, token);
 
         return userNameExists
             ? Refusal.NameTaken
@@ -62,8 +61,9 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
 
     private async Task<Either<Error, Domain.Models.Users.User>> GetUser(Guid userId, CancellationToken token)
     {
-        return await _userRepository.GetByIdAsync(userId, token)
-            .ToEitherAsync(Refusal.UserNotFound);
+        return await _data.Users.FirstOrDefaultAsync(u => u.Id == userId, token) is { } user
+            ? user
+            : Refusal.UserNotFound;
     }
 
     private async Task<Either<Error, Domain.Models.Users.User>> UploadProfilePicture(
@@ -95,10 +95,12 @@ public class UpdateUserDataCommandHandler : IRequestHandler<UpdateUserDataComman
             .BindAsync(uri => user.SetProfilePicture(uri.ToString()));
     }
 
-    private async Task<Either<Error, Unit>> Publish(Domain.Models.Users.User user, CancellationToken token)
+    // The event goes out with the save (the bus outbox), so it comes first.
+    private async Task<Either<Error, Unit>> Save(Domain.Models.Users.User user, CancellationToken token)
     {
         await _publishEndpoint.Publish(new UserProfileDataChangedEvent(user.Id, user.UserName, user.ProfilePicturePath,
             user.UserSettings.IsPrivate), token);
+        await _data.SaveChangesAsync(token);
 
         return Unit.Default;
     }

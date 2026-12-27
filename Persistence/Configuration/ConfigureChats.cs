@@ -24,6 +24,10 @@ public class ConfigureChats : IEntityTypeConfiguration<Chat>
         builder.Property(c => c.CreatedAt)
             .IsRequired();
 
+        builder.Property(c => c.PairKey)
+            .HasMaxLength(64);
+
+        builder.HasIndex(c => c.PairKey).IsUnique();
         builder.HasIndex(c => c.CreatedById);
         builder.HasIndex(c => c.CreatedAt);
 

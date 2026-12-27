@@ -1,0 +1,48 @@
+using Application.Core.Storage;
+using Application.Events;
+using Application.Interfaces.Data;
+using Application.Interfaces.Realtime;
+using Application.Interfaces.Storage;
+using Domain.Models.Users.Enums;
+using LanguageExt;
+using LanguageExt.Common;
+using MassTransit;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Unit = LanguageExt.Unit;
+
+namespace Application.Commands.User.Users.DeleteUserData;
+
+public class DeleteUserDataCommandHandler(IUserData data, IPublishEndpoint publishEndpoint, IUserNotifier notifier, IBlobStorage blobStorage)
+    : IRequestHandler<DeleteUserDataCommand, Either<Error, Unit>>
+{
+    public async Task<Either<Error, Unit>> Handle(DeleteUserDataCommand command, CancellationToken cancellationToken)
+    {
+        var id = command.UserId;
+        var user = await data.Users.Include(u => u.Friends).ThenInclude(f => f.Friends.Where(x => x.Id == id))
+            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+        if (user is null || user.UserSettings.Status == UserStatus.Deleted)
+            return Unit.Default;
+
+        var picture = user.ProfilePicturePath;
+        var friends = user.Friends.ToList();
+        foreach (var friend in friends)
+        {
+            user.RemoveFriend(friend);
+            await publishEndpoint.Publish(new FriendRemovedEvent(id, friend.Id), cancellationToken);
+        }
+        user.Delete();
+        data.FriendRequests.RemoveRange(await data.FriendRequests.Where(r => r.SentBy == id || r.SentTo == id).ToListAsync(cancellationToken));
+        data.Notifications.RemoveRange(await data.Notifications.Where(n => n.UserId == id || n.ActorId == id).ToListAsync(cancellationToken));
+        data.UserBlocks.RemoveRange(await data.UserBlocks.Where(b => b.BlockerId == id || b.BlockedId == id).ToListAsync(cancellationToken));
+        data.PlayedSessions.RemoveRange(await data.PlayedSessions.Where(p => p.UserId == id).ToListAsync(cancellationToken));
+        data.TableSeats.RemoveRange(await data.TableSeats.Where(s => s.UserId == id).ToListAsync(cancellationToken));
+        await publishEndpoint.Publish(new UserProfileDataChangedEvent(id, user.UserName, string.Empty, true), cancellationToken);
+        await data.SaveChangesAsync(cancellationToken);
+
+        if (Uri.TryCreate(picture, UriKind.Absolute, out var uri) && uri.AbsolutePath.TrimStart('/').StartsWith($"avatars/{id}-", StringComparison.Ordinal))
+            await blobStorage.DeleteFileAsync(StorageFileKey.ExtractKeyFromUrl(picture), cancellationToken);
+        await notifier.FriendsChanged(friends.Select(f => f.Id).ToArray());
+        return Unit.Default;
+    }
+}

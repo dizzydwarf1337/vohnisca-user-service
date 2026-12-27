@@ -1,4 +1,20 @@
 {
+  "chat.friends-only": {
+    "en": "You can only message your friends",
+    "args": []
+  },
+  "chat.message-not-found": {
+    "en": "Message not found",
+    "args": []
+  },
+  "chat.not-found": {
+    "en": "Chat not found",
+    "args": []
+  },
+  "common.forbidden": {
+    "en": "Only administrators are allowed to perform this action.",
+    "args": []
+  },
   "common.unauthorized": {
     "en": "Unauthorized",
     "args": []
@@ -20,6 +36,10 @@
   },
   "friend-request.already-exists": {
     "en": "Pending friend request already exists",
+    "args": []
+  },
+  "friend-request.closed": {
+    "en": "This user does not take friend requests",
     "args": []
   },
   "friend-request.not-found": {
@@ -54,6 +74,14 @@
     "en": "Invalid library portrait.",
     "args": []
   },
+  "notification.not-found": {
+    "en": "Notification not found",
+    "args": []
+  },
+  "user.block-yourself": {
+    "en": "You cannot block yourself",
+    "args": []
+  },
   "user.name-taken": {
     "en": "Username already taken",
     "args": []
@@ -64,6 +92,10 @@
   },
   "user.private": {
     "en": "User account is private",
+    "args": []
+  },
+  "user.stats-hidden": {
+    "en": "The user hides their statistics",
     "args": []
   },
   "user.unavailable": {

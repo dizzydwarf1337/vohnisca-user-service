@@ -138,9 +138,11 @@ public class User
     {
         if (UserSettings.Status == UserStatus.Deleted)
             return Error.New("User already deleted");
-        UserName = "";
-        Email = "";
+        // Both are unique: a second deleted user would collide with the first on an empty one.
+        UserName = $"deleted-{Id.ToString("N")[..12]}";
+        Email = $"{Id:N}@deleted";
         Bio = "";
+        ProfilePicturePath = "";
         UserSettings.Status = UserStatus.Deleted;
         UserSettings.DeletedAt = DateTime.UtcNow;
         UserSettings.BlockedAt = null;
@@ -155,6 +157,13 @@ public class User
 
         ProfilePicturePath = url;
 
+        return this;
+    }
+
+    public User Configure(Action<UserSettings> change)
+    {
+        change(UserSettings);
+        UpdatedAt = DateTime.UtcNow;
         return this;
     }
 

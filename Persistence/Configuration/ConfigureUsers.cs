@@ -16,10 +16,10 @@ public class ConfigureUsers : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.Email)
             .IsRequired()
-            .HasMaxLength(150);
+            .HasMaxLength(255);
 
         builder.Property(u => u.Bio)
-            .HasMaxLength(500);
+            .HasMaxLength(1000);
         
         builder.ComplexProperty(u => u.UserSettings, us =>
         {

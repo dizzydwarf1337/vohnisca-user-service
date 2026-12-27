@@ -1,3 +1,4 @@
+using Domain.Common;
 using LanguageExt;
 using LanguageExt.Common;
 using static Serilog.Log;
@@ -39,6 +40,16 @@ public static class LanguageExtExtensions
         return eitherResult;
     }
 
+    // For a consumer: a failure that may pass (a database away, a race lost) is thrown, and the bus brings the message
+    // again (InfrastructureConfig); one that will not is logged and the message is done with.
+    public static async Task<Either<Error, T>> OrRedeliverAsync<T>(this Task<Either<Error, T>> either, string prefix)
+    {
+        var result = await either.LogAsync(prefix);
+        if (result.Case is Error { Code: >= 500 or DomainError.ConflictCode } error)
+            throw new RedeliverException(prefix, error);
+        return result;
+    }
+
     public static T? Value<T>(this Option<T> option)
     {
         // Match throws on a null result.
@@ -48,3 +59,6 @@ public static class LanguageExtExtensions
         );
     }
 }
+
+public sealed class RedeliverException(string consumer, Error error)
+    : Exception($"[{consumer}] {error.Message} (code {error.Code}): to be handled again");

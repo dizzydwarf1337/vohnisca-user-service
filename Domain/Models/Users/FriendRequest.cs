@@ -30,6 +30,7 @@ public class FriendRequest
 
         return new FriendRequest
         {
+            Id = Guid.NewGuid(),
             SentBy = sentBy,
             SentTo = sentTo,
             SentAt = DateTime.UtcNow,

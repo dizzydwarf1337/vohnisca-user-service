@@ -10,4 +10,5 @@ public class SendNotificationCommand : AdminRequest<Unit>
     public string Title { get; set; }
     public string Content { get; set; }
     public NotificationType Type { get; set; }
+    public NotificationKind Kind { get; set; }
 }
