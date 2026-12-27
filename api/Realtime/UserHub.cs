@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace api.Realtime;
 
 // Clients connect once (app-wide) and receive, by user, what IUserNotifier tells (UserNotifier): Notified, MessageReceived,
-// MessageDeleted, ChatRead, FriendsChanged. Everything is sent through the gateway's REST endpoints; the connection
+// MessageDeleted, ChatRead, FriendsChanged, ScheduleChanged. Everything is sent through the gateway's REST endpoints; the connection
 // itself is what makes a person online.
 [Authorize]
 public sealed class UserHub(UserPresence presence, IUserData data) : Hub

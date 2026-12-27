@@ -14,4 +14,12 @@ public class UpdateSettingsCommand : UserRequest<Unit>
     public FriendRequestPolicy? FriendRequests { get; set; }
     public bool? NotifyFriendRequests { get; set; }
     public bool? NotifyFriendAccepted { get; set; }
+    // The site's language and the browser's clock.
+    public string? Locale { get; set; }
+    public string? TimeZone { get; set; }
+    public bool? NotifySessions { get; set; }
+    public bool? MailSessions { get; set; }
+    public bool? MailReminders { get; set; }
+    // Minutes before a session, of those ReminderLeads knows; an empty list is no reminders.
+    public int[]? ReminderLeads { get; set; }
 }

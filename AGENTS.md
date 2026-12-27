@@ -1,9 +1,9 @@
 # Agents — vohnisca-user-service
 
 ## Identity
-Профили, друзья и заявки, чёрный список, личные сообщения, уведомления, настройки приватности, сетевой статус и
-статистика сыгранного. БД — EF Core + PostgreSQL. Вход — JSON-RPC от gateway и хаб `/hubs/user` (SignalR, через gateway);
-с другими сервисами — только события RabbitMQ.
+Профили, друзья и заявки, чёрный список, личные сообщения, уведомления, настройки приватности, сетевой статус,
+статистика сыгранного и расписание сессий. БД — EF Core + PostgreSQL. Вход — JSON-RPC от gateway и хаб `/hubs/user` (SignalR, через gateway);
+с другими сервисами — события RabbitMQ; у campaign-service ещё спрашиваем кампании пользователя его токеном.
 
 ## Stack
 - C# **.NET 10** (не 9 — не переноси API вслепую из gateway/mail).
@@ -37,11 +37,24 @@
   Cancel/DeleteFriendRequest`, `ReceivedFriendRequests`, `SentFriendRequests`), друзья (`GetFriends`, `DeleteFriend`), уведомления
   (`GetNotifications`, `MarkNotificationAsRead`, `MarkAllNotificationsAsRead`), сообщения (`GetChats`, `OpenChat`, `GetMessages`,
   `SendMessage`, `ReadChat`, `DeleteMessage`).
+- **Расписание** (`Domain/Models/Schedule`, `Application/Core/Schedule`, методы — `ScheduleController`):
+  - `Party` — копия состава кампании. Её приносит `campaign-member-changed` (новая версия заменяет старую целиком); название,
+    старые и удалённые кампании `CampaignBook` раз в 5 минут сверяет с campaign-service (`RpcServices__CampaignService`; пусто или
+    сервис молчит — живём на событиях). Планируют мастер и со-мастер с правом `session.lead`, отвечают и предлагают время все.
+  - Повторяющаяся сессия (`SessionSeries`) пишет свои даты обычными `PlannedSession` на 90 дней вперёд, по местному времени мастера.
+    Флаг `Following` — «эта и следующие». При переносе ответы сбрасываются, при правке места и текста — нет.
+  - Люди узнают обо всём через `Herald`: `Say` кладёт уведомление и письмо (`schedule-letter`, читает mail-service) в то, что
+    сохраняется, `Save`/`Tell` дёргает хаб. Новый вид — `NotificationKind` в конец списка и фраза на фронте.
+  - **Задачи** — таблица `Jobs`: `Agenda.Plan` пересобирает их после каждого изменения сессии, серии или голосования, `JobRunner`
+    (раз в 20 с) берёт просроченные через `FOR UPDATE SKIP LOCKED` и сохраняет результат одной транзакцией с отметкой о выполнении,
+    поэтому экземпляров может быть несколько. Ошибка — повтор через 1, 2, 4… минуты, до 8 раз. Новая задача — `JobKind` и `IJobHandler`.
+  - Время в обработчиках — из `TimeProvider`, не `DateTime.UtcNow`: тесты двигают часы.
 - Данные — `IUserData` (EF без репозиториев). Кто кого видит и кому кто: `Application/Core/Users/Relations.cs`; в сети ли и
   за каким столом: `Presence.cs` там же. Скрытое настройками решается здесь, а не на фронте: спрятанного в ответе нет.
-- **Хаб** (`api/Realtime`): `Notified`, `MessageReceived`, `MessageDeleted`, `ChatRead`, `FriendsChanged`. Подключения хранятся в
+- **Хаб** (`api/Realtime`): `Notified`, `MessageReceived`, `MessageDeleted`, `ChatRead`, `FriendsChanged`, `ScheduleChanged`. Подключения хранятся в
   памяти процесса: второй экземпляр сервиса потребует общего backplane.
-- **События**: слушаем `user-created`, `user-email-changed`, `user-deleted` (auth), `session-played`, `table-live` (session).
+- **События**: слушаем `user-created`, `user-email-changed`, `user-deleted` (auth), `session-played`, `table-live` (session),
+  `campaign-member-changed` (campaign).
   При старте с пустой историей спрашиваем её у session service (`session-results-requested`). Публикация идёт через outbox
   MassTransit: в обработчике публиковать **до** `SaveChangesAsync`, иначе событие не уйдёт.
 - Удалённый пользователь остаётся строкой `deleted-…` без личных данных: его сообщения у собеседников не пропадают.

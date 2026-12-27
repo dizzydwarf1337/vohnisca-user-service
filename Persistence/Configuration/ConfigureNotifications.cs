@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Domain.Models.Notifications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Persistence.Configuration;
@@ -21,7 +23,14 @@ public class ConfigureNotifications : IEntityTypeConfiguration<Notification>
         builder.Property(n => n.CreatedAt)
             .IsRequired();
 
+        builder.Property(n => n.Args).HasColumnType("jsonb").HasConversion(
+            a => JsonSerializer.Serialize(a, JsonSerializerOptions.Default),
+            a => JsonSerializer.Deserialize<Dictionary<string, string>>(a, JsonSerializerOptions.Default),
+            // Never changed once it is written.
+            new ValueComparer<Dictionary<string, string>?>((a, b) => ReferenceEquals(a, b), a => a == null ? 0 : a.Count, a => a));
+
         builder.HasIndex(n => n.UserId);
+        builder.HasIndex(n => n.SubjectId);
         builder.HasIndex(n => new { n.UserId, n.IsRead });
         builder.HasIndex(n => new { n.UserId, n.CreatedAt });
 

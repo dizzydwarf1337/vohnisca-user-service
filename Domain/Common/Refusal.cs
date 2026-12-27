@@ -43,6 +43,23 @@ public static class Refusal
 
     public static readonly Error NotificationNotFound = DomainError.Of("notification.not-found", "Notification not found", 404);
 
+    public static readonly Error CampaignNotFound = DomainError.Of("campaign.not-found", "Campaign not found", 404);
+    public static readonly Error SessionNotFound = DomainError.Of("schedule.session-not-found", "The planned session is not found", 404);
+    public static readonly Error PollNotFound = DomainError.Of("schedule.poll-not-found", "The poll is not found", 404);
+    public static readonly Error BusyTimeNotFound = DomainError.Of("schedule.busy-time-not-found", "The busy time is not found", 404);
+    public static readonly Error PlannersOnly = DomainError.Of("schedule.planners-only", "Only the game master plans the campaign's sessions", 403);
+    public static readonly Error StartsInPast = DomainError.Of("schedule.in-past", "Choose a time that is still to come", NoStatus).At("startsAt");
+    public static readonly Error TimesInPast = DomainError.Of("schedule.in-past", "Choose times that are still to come", NoStatus).At("times");
+    public static readonly Error ClosesTooLate = DomainError.Of("schedule.poll-closes-wrong", "The votes must end between now and the last of the times", NoStatus).At("closesAt");
+    public static readonly Error SessionOver = DomainError.Of("schedule.session-over", "The session has already begun", 409);
+    public static readonly Error SessionCancelled = DomainError.Of("schedule.session-cancelled", "The session is cancelled", 409);
+    public static readonly Error PollClosed = DomainError.Of("schedule.poll-closed", "The poll is closed", 409);
+    public static readonly Error EveryoneAnswered = DomainError.Of("schedule.everyone-answered", "Everyone has answered already", 409);
+    public static readonly Error NudgedRecently = DomainError.Of("schedule.nudged-recently", "They were reminded not long ago", 409);
+    public static readonly Error TooManyPolls = DomainError.Of("schedule.too-many-polls", "The campaign has too many open polls", 409);
+    public static readonly Error TooMuchBusyTime = DomainError.Of("schedule.too-much-busy-time", "Remove some of the busy times first", 409);
+    public static readonly Error CalendarNotFound = DomainError.Of("schedule.calendar-not-found", "The calendar is not found", 404);
+
     public static Error RequestNotFound(string text) => DomainError.Of(new Message("friend-request.not-found", text), 404);
 
     // Accepted, rejected, withdrawn or deleted: nothing is left to decide.

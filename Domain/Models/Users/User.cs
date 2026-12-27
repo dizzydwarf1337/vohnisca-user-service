@@ -27,6 +27,9 @@ public class User
 
     public string Bio { get; private set; }
 
+    // Whoever has it reads the user's schedule: the address a calendar subscribes to.
+    public string? CalendarKey { get; private set; }
+
     public string ProfilePicturePath { get; private set; } = string.Empty;
 
     public virtual ICollection<User> Friends { get; set; } = new List<User>();
@@ -143,6 +146,7 @@ public class User
         Email = $"{Id:N}@deleted";
         Bio = "";
         ProfilePicturePath = "";
+        CalendarKey = null;
         UserSettings.Status = UserStatus.Deleted;
         UserSettings.DeletedAt = DateTime.UtcNow;
         UserSettings.BlockedAt = null;
@@ -159,6 +163,9 @@ public class User
 
         return this;
     }
+
+    // The former address stops working.
+    public string RenewCalendarKey() => CalendarKey = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
 
     public User Configure(Action<UserSettings> change)
     {

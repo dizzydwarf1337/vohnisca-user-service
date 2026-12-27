@@ -1,3 +1,4 @@
+using Application.Core.Schedule;
 using Application.Core.Storage;
 using Application.Events;
 using Application.Interfaces.Data;
@@ -37,6 +38,7 @@ public class DeleteUserDataCommandHandler(IUserData data, IPublishEndpoint publi
         data.UserBlocks.RemoveRange(await data.UserBlocks.Where(b => b.BlockerId == id || b.BlockedId == id).ToListAsync(cancellationToken));
         data.PlayedSessions.RemoveRange(await data.PlayedSessions.Where(p => p.UserId == id).ToListAsync(cancellationToken));
         data.TableSeats.RemoveRange(await data.TableSeats.Where(s => s.UserId == id).ToListAsync(cancellationToken));
+        await LeaveSchedule(id, cancellationToken);
         await publishEndpoint.Publish(new UserProfileDataChangedEvent(id, user.UserName, string.Empty, true), cancellationToken);
         await data.SaveChangesAsync(cancellationToken);
 
@@ -44,5 +46,18 @@ public class DeleteUserDataCommandHandler(IUserData data, IPublishEndpoint publi
             await blobStorage.DeleteFileAsync(StorageFileKey.ExtractKeyFromUrl(picture), cancellationToken);
         await notifier.FriendsChanged(friends.Select(f => f.Id).ToArray());
         return Unit.Default;
+    }
+
+    private async Task LeaveSchedule(Guid id, CancellationToken ct)
+    {
+        data.BusyTimes.RemoveRange(await data.BusyTimes.Where(b => b.UserId == id).ToListAsync(ct));
+        data.SessionAnswers.RemoveRange(await data.SessionAnswers.Where(a => a.UserId == id).ToListAsync(ct));
+        data.PollVotes.RemoveRange(await data.PollVotes.Where(v => v.UserId == id).ToListAsync(ct));
+        data.PartyMembers.RemoveRange(await data.PartyMembers.Where(m => m.UserId == id).ToListAsync(ct));
+        // Nobody is left to run it: nobody is to be reminded of it.
+        var left = await data.Parties.Where(p => p.Members.Any(m => m.UserId == id) && !p.Members.Any(m => m.UserId != id && m.CanPlan))
+            .Select(p => p.CampaignId).ToListAsync(ct);
+        foreach (var campaignId in left)
+            await data.DropParty(campaignId, ct);
     }
 }

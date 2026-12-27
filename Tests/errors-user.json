@@ -1,4 +1,8 @@
 {
+  "campaign.not-found": {
+    "en": "Campaign not found",
+    "args": []
+  },
   "chat.friends-only": {
     "en": "You can only message your friends",
     "args": []
@@ -76,6 +80,62 @@
   },
   "notification.not-found": {
     "en": "Notification not found",
+    "args": []
+  },
+  "schedule.busy-time-not-found": {
+    "en": "The busy time is not found",
+    "args": []
+  },
+  "schedule.calendar-not-found": {
+    "en": "The calendar is not found",
+    "args": []
+  },
+  "schedule.everyone-answered": {
+    "en": "Everyone has answered already",
+    "args": []
+  },
+  "schedule.in-past": {
+    "en": "Choose a time that is still to come",
+    "args": []
+  },
+  "schedule.nudged-recently": {
+    "en": "They were reminded not long ago",
+    "args": []
+  },
+  "schedule.planners-only": {
+    "en": "Only the game master plans the campaign's sessions",
+    "args": []
+  },
+  "schedule.poll-closed": {
+    "en": "The poll is closed",
+    "args": []
+  },
+  "schedule.poll-closes-wrong": {
+    "en": "The votes must end between now and the last of the times",
+    "args": []
+  },
+  "schedule.poll-not-found": {
+    "en": "The poll is not found",
+    "args": []
+  },
+  "schedule.session-cancelled": {
+    "en": "The session is cancelled",
+    "args": []
+  },
+  "schedule.session-not-found": {
+    "en": "The planned session is not found",
+    "args": []
+  },
+  "schedule.session-over": {
+    "en": "The session has already begun",
+    "args": []
+  },
+  "schedule.too-many-polls": {
+    "en": "The campaign has too many open polls",
+    "args": []
+  },
+  "schedule.too-much-busy-time": {
+    "en": "Remove some of the busy times first",
     "args": []
   },
   "user.block-yourself": {

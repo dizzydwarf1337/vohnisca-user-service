@@ -12,5 +12,11 @@ public class GetSettingsQuery : UserRequest<GetSettingsQuery.Result>
         bool HideStats,
         FriendRequestPolicy FriendRequests,
         bool NotifyFriendRequests,
-        bool NotifyFriendAccepted);
+        bool NotifyFriendAccepted,
+        string? Locale,
+        string? TimeZone,
+        bool NotifySessions,
+        bool MailSessions,
+        bool MailReminders,
+        int[] ReminderLeads);
 }
