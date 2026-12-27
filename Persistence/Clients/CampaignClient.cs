@@ -44,6 +44,8 @@ public sealed class CampaignClient(HttpClient http, IConfiguration configuration
             {
                 Content = JsonContent.Create(new { jsonrpc = "2.0", id = Guid.NewGuid(), method, @params = parameters }, options: Json),
             };
+            // With a Content-Length: PHP's own server doesn't read a chunked body.
+            await request.Content.LoadIntoBufferAsync(ct);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var response = await http.SendAsync(request, ct);
             var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct));
