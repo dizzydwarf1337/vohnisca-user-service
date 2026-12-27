@@ -13,6 +13,8 @@ public sealed class UserNotifier(IHubContext<UserHub> hub, ILogger<UserNotifier>
     public Task ChatRead(Guid userId, Guid chatId, Guid by) => Send([userId], nameof(ChatRead), chatId, by);
     public Task FriendsChanged(params Guid[] userIds) => Send(userIds, nameof(FriendsChanged));
 
+    public Task ScheduleChanged(IReadOnlyCollection<Guid> userIds) => Send([.. userIds], nameof(ScheduleChanged));
+
     private async Task Send(Guid[] users, string method, params object?[] args)
     {
         try

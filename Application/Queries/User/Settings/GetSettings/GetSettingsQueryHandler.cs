@@ -1,5 +1,6 @@
 using Application.Interfaces.Data;
 using Domain.Common;
+using Domain.Models.Users.Enums;
 using LanguageExt;
 using LanguageExt.Common;
 using MediatR;
@@ -15,6 +16,7 @@ public class GetSettingsQueryHandler(IUserData data) : IRequestHandler<GetSettin
         if (user is null)
             return Refusal.MeNotFound;
         var s = user.UserSettings;
-        return new GetSettingsQuery.Result(s.IsPrivate, s.HideOnline, s.HideCampaigns, s.HideStats, s.FriendRequests, s.NotifyFriendRequests, s.NotifyFriendAccepted);
+        return new GetSettingsQuery.Result(s.IsPrivate, s.HideOnline, s.HideCampaigns, s.HideStats, s.FriendRequests, s.NotifyFriendRequests, s.NotifyFriendAccepted,
+            s.Locale, s.TimeZone, s.NotifySessions, s.MailSessions, s.MailReminders, s.ReminderLeads.Minutes());
     }
 }

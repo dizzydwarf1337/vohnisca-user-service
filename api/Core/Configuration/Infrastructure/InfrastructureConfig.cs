@@ -2,18 +2,24 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Application.Commands.User.Users.CreateUserData;
 using api.Core.Startup;
+using Application.Consumers.Campaigns.MemberChanged;
 using Application.Consumers.Sessions.SessionPlayed;
 using Application.Consumers.Sessions.TableLive;
 using Application.Consumers.Users.UserCreated;
 using Application.Consumers.Users.UserDeleted;
 using Application.Consumers.Users.UserEmailChanged;
 using Application.Core.Mediatr.Behaviors;
+using Application.Core.Schedule;
 using Application.Events;
+using Application.Interfaces.Campaigns;
 using Application.Interfaces.Storage;
+using Application.Jobs;
 using FluentValidation;
 using MassTransit;
 using MediatR;
+using Persistence.Clients;
 using Persistence.Database;
+using Persistence.Jobs;
 using Persistence.Storage;
 
 namespace api.Core.Configuration.Infrastructure;
@@ -33,6 +39,7 @@ public static class InfrastructureConfig
             x.AddConsumer<UserDeletedConsumer>(Redelivered);
             x.AddConsumer<SessionPlayedConsumer>(Redelivered);
             x.AddConsumer<TableLiveConsumer>(Redelivered);
+            x.AddConsumer<CampaignMemberChangedConsumer>(Redelivered);
             // What a handler publishes goes out with its SaveChanges, or not at all: publish first, then save.
             x.AddEntityFrameworkOutbox<VohniscaDbContext>(o =>
             {
@@ -52,6 +59,13 @@ public static class InfrastructureConfig
                 cfg.ReceiveEndpoint("user-service-user-created", e => e.ConfigureConsumer<UserCreatedConsumer>(context));
                 cfg.ReceiveEndpoint("user-service-user-email-changed", e => e.ConfigureConsumer<UserEmailChangedConsumer>(context));
                 cfg.ReceiveEndpoint("user-service-user-deleted", e => e.ConfigureConsumer<UserDeletedConsumer>(context));
+                // One at a time too: two versions of one membership are never written together.
+                cfg.ReceiveEndpoint("user-service-campaign-members", e =>
+                {
+                    e.PrefetchCount = 1;
+                    e.ConcurrentMessageLimit = 1;
+                    e.ConfigureConsumer<CampaignMemberChangedConsumer>(context);
+                });
                 // One at a time: a table's last word and the word that it lives are of the same rows.
                 cfg.ReceiveEndpoint("user-service-sessions", e =>
                 {
@@ -63,6 +77,13 @@ public static class InfrastructureConfig
             });
         });
         services.AddHostedService<PlayedHistoryRequest>();
+
+        services.AddSchedule();
+        // The calendar waits for it: a slow campaign service is as good as none.
+        services.AddHttpClient<ICampaigns, CampaignClient>(http => http.Timeout = TimeSpan.FromSeconds(4));
+        services.AddSingleton<JobRunner>();
+        services.AddHostedService<JobsService>();
+
         services.AddMediatR(cfg => { cfg.RegisterServicesFromAssembly(typeof(CreateUserDataCommand).Assembly); });
 
         services.AddSingleton<R2StorageConfig>(_ => new R2StorageConfig

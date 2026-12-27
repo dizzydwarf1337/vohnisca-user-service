@@ -6,5 +6,18 @@ public enum NotificationKind
     System,
     Welcome,
     FriendRequest,
-    FriendAccepted
+    FriendAccepted,
+    SessionPlanned,
+    SessionMoved,
+    SessionChanged,
+    SessionCancelled,
+    SessionRestored,
+    SessionReminder,
+    SessionUnanswered,
+    SessionAnswered,
+    SessionTally,
+    PollStarted,
+    PollSettled,
+    PollEnded,
+    PollDropped
 }

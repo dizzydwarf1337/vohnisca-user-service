@@ -1,6 +1,7 @@
 using Application.Events;
 using Application.Interfaces.Data;
 using Domain.Common;
+using Domain.Models.Users.Enums;
 using LanguageExt;
 using LanguageExt.Common;
 using MassTransit;
@@ -28,6 +29,12 @@ public class UpdateSettingsCommandHandler(IUserData data, IPublishEndpoint publi
             s.FriendRequests = command.FriendRequests ?? s.FriendRequests;
             s.NotifyFriendRequests = command.NotifyFriendRequests ?? s.NotifyFriendRequests;
             s.NotifyFriendAccepted = command.NotifyFriendAccepted ?? s.NotifyFriendAccepted;
+            s.Locale = command.Locale ?? s.Locale;
+            s.TimeZone = command.TimeZone ?? s.TimeZone;
+            s.NotifySessions = command.NotifySessions ?? s.NotifySessions;
+            s.MailSessions = command.MailSessions ?? s.MailSessions;
+            s.MailReminders = command.MailReminders ?? s.MailReminders;
+            s.ReminderLeads = command.ReminderLeads is { } leads ? ReminderLeadsExtensions.Of(leads) : s.ReminderLeads;
         });
 
         // The other services keep a copy of it.

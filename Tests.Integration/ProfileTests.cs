@@ -79,11 +79,13 @@ public class ProfileTests : IAsyncLifetime
     public async Task TheSettings_ChangeOneByOne()
     {
         var lira = await _world.User("Lira");
-        Assert.Equal(new GetSettingsQuery.Result(false, false, false, false, FriendRequestPolicy.Everyone, true, true), await _world.Ok(lira, new GetSettingsQuery()));
+        int[] leads = [];
+        async Task<GetSettingsQuery.Result> Settings() => await _world.Ok(lira, new GetSettingsQuery()) with { ReminderLeads = leads };
+        Assert.Equal(new GetSettingsQuery.Result(false, false, false, false, FriendRequestPolicy.Everyone, true, true, null, null, true, true, true, leads), await Settings());
         await _world.Ok(lira, new UpdateSettingsCommand { HideStats = true });
         Assert.Empty(_world.Published);
         await _world.Ok(lira, new UpdateSettingsCommand { IsPrivate = true, NotifyFriendAccepted = false });
-        Assert.Equal(new GetSettingsQuery.Result(true, false, false, true, FriendRequestPolicy.Everyone, true, false), await _world.Ok(lira, new GetSettingsQuery()));
+        Assert.Equal(new GetSettingsQuery.Result(true, false, false, true, FriendRequestPolicy.Everyone, true, false, null, null, true, true, true, leads), await Settings());
         // The other services keep whether it is private.
         Assert.True(Assert.IsType<UserProfileDataChangedEvent>(Assert.Single(_world.Published)).IsPrivate);
         Assert.Equal("validation.failed", await _world.No(lira, new UpdateSettingsCommand { FriendRequests = (FriendRequestPolicy)9 }));

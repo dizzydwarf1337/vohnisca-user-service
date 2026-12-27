@@ -2,6 +2,7 @@ using Application.Interfaces.Data;
 using Domain.Models.Chats;
 using Domain.Models.Notifications;
 using Domain.Models.Play;
+using Domain.Models.Schedule;
 using Domain.Models.Users;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,16 @@ public class VohniscaDbContext : DbContext, IUserData
     public DbSet<PlayedSession> PlayedSessions { get; set; }
     public DbSet<TableSeat> TableSeats { get; set; }
 
+    public DbSet<Party> Parties { get; set; }
+    public DbSet<PartyMember> PartyMembers { get; set; }
+    public DbSet<SessionSeries> SessionSeries { get; set; }
+    public DbSet<PlannedSession> PlannedSessions { get; set; }
+    public DbSet<SessionAnswer> SessionAnswers { get; set; }
+    public DbSet<SessionPoll> SessionPolls { get; set; }
+    public DbSet<PollVote> PollVotes { get; set; }
+    public DbSet<BusyTime> BusyTimes { get; set; }
+    public DbSet<Job> Jobs { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -40,6 +51,18 @@ public class VohniscaDbContext : DbContext, IUserData
         modelBuilder.ApplyConfiguration(new ConfigureUserBlocks());
         modelBuilder.ApplyConfiguration(new ConfigurePlay());
         modelBuilder.ApplyConfiguration(new ConfigurePlay.Seats());
+
+        var schedule = new ConfigureSchedule();
+        modelBuilder.ApplyConfiguration<Party>(schedule);
+        modelBuilder.ApplyConfiguration<PartyMember>(schedule);
+        modelBuilder.ApplyConfiguration<SessionSeries>(schedule);
+        modelBuilder.ApplyConfiguration<PlannedSession>(schedule);
+        modelBuilder.ApplyConfiguration<SessionAnswer>(schedule);
+        modelBuilder.ApplyConfiguration<SessionPoll>(schedule);
+        modelBuilder.ApplyConfiguration<PollOption>(schedule);
+        modelBuilder.ApplyConfiguration<PollVote>(schedule);
+        modelBuilder.ApplyConfiguration<BusyTime>(schedule);
+        modelBuilder.ApplyConfiguration<Job>(schedule);
 
         // The bus outbox (InfrastructureConfig): events saved with what they tell of.
         modelBuilder.AddInboxStateEntity();

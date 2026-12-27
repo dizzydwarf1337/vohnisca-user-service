@@ -29,5 +29,6 @@ public static class Notices
 
     public static GetNotificationsQuery.Item ToItem(this Notification n, User? actor) => new(
         n.Id, n.Kind, n.Title, n.Content, n.IsRead, n.CreatedAt,
-        actor is null ? null : new GetNotificationsQuery.Person(actor.Id, actor.UserName, actor.ProfilePicturePath));
+        actor is null ? null : new GetNotificationsQuery.Person(actor.Id, actor.UserName, actor.ProfilePicturePath),
+        n.SubjectId, n.Args);
 }

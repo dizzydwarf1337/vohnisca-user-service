@@ -15,4 +15,6 @@ public interface IUserNotifier
     Task ChatRead(Guid userId, Guid chatId, Guid by);
     // The friends, the requests or who is blocked have changed.
     Task FriendsChanged(params Guid[] userIds);
+    // A session or a poll of theirs, or an answer to one.
+    Task ScheduleChanged(IReadOnlyCollection<Guid> userIds);
 }

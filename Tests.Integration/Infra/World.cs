@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Application.Commands.User.Users.CreateUserData;
 using Application.Core.Mediatr.Behaviors;
+using Application.Core.Schedule;
+using Application.Interfaces.Campaigns;
 using Application.Interfaces.Data;
 using Application.Interfaces.Realtime;
 using Application.Interfaces.Storage;
@@ -17,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Persistence.Database;
+using Persistence.Jobs;
 using Testcontainers.PostgreSql;
 using Unit = LanguageExt.Unit;
 
@@ -26,7 +29,7 @@ namespace Tests.Integration.Infra;
 /// The service without its wire: every request goes through the behaviors to a real PostgreSQL that the migrations made.
 /// VOHNISCA_TEST_POSTGRES (a connection string without a database) names a server that is there; without it a container is started.
 /// </summary>
-public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage
+public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage, ICampaigns
 {
     private static readonly Lazy<Task<string>> Server = new(async () =>
     {
@@ -59,6 +62,10 @@ public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage
         services.AddSingleton<IUserNotifier>(this);
         services.AddSingleton<IBlobStorage>(this);
         services.AddSingleton<IPublishEndpoint>(Recorder.Of(Published));
+        services.AddSingleton<TimeProvider>(Time);
+        services.AddSchedule();
+        services.AddSingleton<ICampaigns>(this);
+        services.AddSingleton<JobRunner>();
         _services = services.BuildServiceProvider();
         await Data(d => ((VohniscaDbContext)d).Database.MigrateAsync());
     }
@@ -83,6 +90,7 @@ public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage
                 ? new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Role, role)], "test"))
                 : new ClaimsPrincipal(),
         };
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Headers.Authorization = $"Bearer {user}";
         return await scope.ServiceProvider.GetRequiredService<IMediator>().Send(request);
     }
 
@@ -111,6 +119,37 @@ public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage
     public Task Seen(Guid user, DateTime at)
         => Data(d => d.Users.Where(u => u.Id == user).ExecuteUpdateAsync(s => s.SetProperty(u => u.LastSeenAt, at)));
 
+    // ---- The schedule's clock and its jobs ----
+
+    public Clock Time { get; } = new();
+
+    public sealed class Clock : TimeProvider
+    {
+        public DateTime Now { get; set; } = new(2027, 1, 4, 12, 0, 0, DateTimeKind.Utc);
+        public override DateTimeOffset GetUtcNow() => new(Now);
+    }
+
+    public Task<int> RunJobs() => _services.GetRequiredService<JobRunner>().RunDue(default);
+    public Task PrepareJobs() => _services.GetRequiredService<JobRunner>().Prepare(default);
+
+    // ---- The campaign service ----
+
+    public Dictionary<Guid, (string Title, List<ICampaigns.Member> Members, long Version)> Campaigns { get; } = [];
+    public bool CampaignsAway { get; set; }
+    public int CampaignsAsked { get; private set; }
+
+    // The user is the token (Send).
+    public Task<IReadOnlyList<ICampaigns.Campaign>?> Mine(string token, CancellationToken ct)
+    {
+        CampaignsAsked++;
+        return Task.FromResult<IReadOnlyList<ICampaigns.Campaign>?>(CampaignsAway ? null
+            : Campaigns.Where(c => c.Value.Members.Any(m => m.UserId == Guid.Parse(token)))
+                .Select(c => new ICampaigns.Campaign(c.Key, c.Value.Title, c.Value.Members.Select(m => m with { Permissions = null }).ToList())).ToList());
+    }
+
+    public Task<ICampaigns.Membership?> MembershipOf(Guid campaignId, string token, CancellationToken ct)
+        => Task.FromResult(CampaignsAway || !Campaigns.TryGetValue(campaignId, out var c) ? null : new ICampaigns.Membership(campaignId, c.Version, c.Members));
+
     // ---- What goes out ----
 
     public Task Notified(Guid userId, GetNotificationsQuery.Item notification) => Tell(userId, $"notified {notification.Kind}");
@@ -118,6 +157,7 @@ public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage
     public Task MessageDeleted(Guid userId, Guid chatId, Guid messageId) => Tell(userId, "message deleted");
     public Task ChatRead(Guid userId, Guid chatId, Guid by) => Tell(userId, "chat read");
     public async Task FriendsChanged(params Guid[] userIds) { foreach (var id in userIds) await Tell(id, "friends"); }
+    public async Task ScheduleChanged(IReadOnlyCollection<Guid> userIds) { foreach (var id in userIds) await Tell(id, "schedule"); }
     private Task Tell(Guid user, string what) { Told.Add((user, what)); return Task.CompletedTask; }
 
     public List<string> Deleted { get; } = [];

@@ -29,6 +29,12 @@ public class Notification
     public Guid? ActorId { get; private set; }
     public virtual User? Actor { get; private set; }
     
+    // What it is about: a planned session or a poll.
+    public Guid? SubjectId { get; private set; }
+
+    // What the client's phrase for the kind is filled with.
+    public Dictionary<string, string>? Args { get; private set; }
+
     public Guid? UserId { get; private set; }
     public virtual User? User { get; private set; } = null!;
 
@@ -38,7 +44,9 @@ public class Notification
         string content,
         NotificationType type,
         NotificationKind kind = NotificationKind.System,
-        Guid? actorId = null)
+        Guid? actorId = null,
+        Guid? subjectId = null,
+        Dictionary<string, string>? args = null)
     {
         if (userId.HasValue && type == NotificationType.Global)
             return Error.New("Global notifications can't have user");
@@ -56,7 +64,9 @@ public class Notification
             Content = content,
             Type = type,
             Kind = kind,
-            ActorId = actorId
+            ActorId = actorId,
+            SubjectId = subjectId,
+            Args = args
         };
 
         return notification;
