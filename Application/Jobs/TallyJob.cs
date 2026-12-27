@@ -17,7 +17,7 @@ public sealed class TallyJob(IUserData data, Herald herald) : IJobHandler
         var session = await data.PlannedSessions.Include(s => s.Party.Members).Include(s => s.Answers).FirstOrDefaultAsync(s => s.Id == job.SubjectId, ct);
         if (session is null || session.State != SessionState.Planned || session.StartsAt <= now) return;
         var tally = Tally.Of(session, session.Party);
-        var planners = session.Party.Members.Where(m => m.CanPlan && (m.UserId == session.PlannedBy || m.Role == MemberRole.Master)).Select(m => m.UserId);
+        var planners = session.Party.Members.Where(m => m.Role == MemberRole.Master || (m.UserId == session.PlannedBy && m.Rights != ScheduleRights.None)).Select(m => m.UserId);
         await herald.Say(planners.ToList(), session, session.Party, new Herald.Word(NotificationKind.SessionTally)
         {
             Letter = tally.Going < session.Terms.MinPlayers || tally.Silent > 0,

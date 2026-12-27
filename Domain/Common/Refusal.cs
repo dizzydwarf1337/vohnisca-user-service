@@ -1,3 +1,4 @@
+using Domain.Models.Schedule.Enums;
 using LanguageExt.Common;
 
 namespace Domain.Common;
@@ -47,7 +48,13 @@ public static class Refusal
     public static readonly Error SessionNotFound = DomainError.Of("schedule.session-not-found", "The planned session is not found", 404);
     public static readonly Error PollNotFound = DomainError.Of("schedule.poll-not-found", "The poll is not found", 404);
     public static readonly Error BusyTimeNotFound = DomainError.Of("schedule.busy-time-not-found", "The busy time is not found", 404);
-    public static readonly Error PlannersOnly = DomainError.Of("schedule.planners-only", "Only the game master plans the campaign's sessions", 403);
+    // As the campaign service refuses: the client names the right by its key.
+    public static Error Denied(ScheduleRights right)
+    {
+        MessageArg needed = new[] { (MessageArg)new Term($"right.key.{right.Key()}", right.Key()) };
+        return DomainError.Of("permission.denied", $"You may not do this in the campaign: {needed:anyOf} is needed", 403);
+    }
+
     public static readonly Error StartsInPast = DomainError.Of("schedule.in-past", "Choose a time that is still to come", NoStatus).At("startsAt");
     public static readonly Error TimesInPast = DomainError.Of("schedule.in-past", "Choose times that are still to come", NoStatus).At("times");
     public static readonly Error ClosesTooLate = DomainError.Of("schedule.poll-closes-wrong", "The votes must end between now and the last of the times", NoStatus).At("closesAt");

@@ -5,6 +5,7 @@ using Application.Interfaces.Data;
 using Application.Interfaces.Realtime;
 using Application.Interfaces.Storage;
 using Domain.Models.Users.Enums;
+using Domain.Models.Schedule.Enums;
 using LanguageExt;
 using LanguageExt.Common;
 using MassTransit;
@@ -55,7 +56,7 @@ public class DeleteUserDataCommandHandler(IUserData data, IPublishEndpoint publi
         data.PollVotes.RemoveRange(await data.PollVotes.Where(v => v.UserId == id).ToListAsync(ct));
         data.PartyMembers.RemoveRange(await data.PartyMembers.Where(m => m.UserId == id).ToListAsync(ct));
         // Nobody is left to run it: nobody is to be reminded of it.
-        var left = await data.Parties.Where(p => p.Members.Any(m => m.UserId == id) && !p.Members.Any(m => m.UserId != id && m.CanPlan))
+        var left = await data.Parties.Where(p => p.Members.Any(m => m.UserId == id) && !p.Members.Any(m => m.UserId != id && m.Rights != ScheduleRights.None))
             .Select(p => p.CampaignId).ToListAsync(ct);
         foreach (var campaignId in left)
             await data.DropParty(campaignId, ct);

@@ -434,11 +434,11 @@ namespace Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
-                    b.Property<bool>("CanPlan")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("IsPlayer")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("Rights")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Role")
                         .HasColumnType("integer");

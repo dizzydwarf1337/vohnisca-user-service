@@ -19,8 +19,8 @@ public class SettlePollCommandHandler(IUserData data, Herald herald, TimeProvide
         var now = time.GetUtcNow().UtcDateTime;
         if (await data.PollOf(command.Id, userId, cancellationToken) is not { } poll || poll.Options.FirstOrDefault(o => o.Id == command.OptionId) is not { } option)
             return Refusal.PollNotFound;
-        if (!poll.Party.CanPlan(userId))
-            return Refusal.PlannersOnly;
+        if (!poll.Party.May(userId, ScheduleRights.Polls))
+            return Refusal.Denied(ScheduleRights.Polls);
         // The votes may be over: that is when it is settled.
         if (poll.State != PollState.Open)
             return Refusal.PollClosed;
