@@ -1,1 +1,0 @@
-[2026-12-27 10:13:15 WRN] Microsoft.EntityFrameworkCore.Model.Validation Sensitive data logging is enabled. Log entries and exception messages may include sensitive application data; this mode should only be enabled during development.
