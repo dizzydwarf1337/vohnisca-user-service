@@ -54,6 +54,10 @@
     "en": "Invalid library portrait.",
     "args": []
   },
+  "notification.unsubscribe-key-invalid": {
+    "en": "The unsubscribe link is not valid",
+    "args": []
+  },
   "user.name-taken": {
     "en": "Username already taken",
     "args": []

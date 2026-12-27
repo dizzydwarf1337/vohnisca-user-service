@@ -26,6 +26,31 @@ public class Notification
     public Guid? UserId { get; private set; }
     public virtual User? User { get; private set; } = null!;
 
+    // Null: one of the old kind, with its text in Title and Content.
+    public string? Code { get; private set; }
+
+    public string Args { get; private set; } = "{}";
+
+    public string? Link { get; private set; }
+
+    public Guid? CampaignId { get; private set; }
+
+    public Guid? ActorId { get; private set; }
+
+    // How many events it stands for. CreatedAt, Args and ActorId are the last one's.
+    public int Count { get; private set; } = 1;
+
+    public DateTime? FoldUntil { get; private set; }
+
+    // False: the kind is switched off on the site and is here only to be mailed.
+    public bool OnSite { get; private set; } = true;
+
+    // Null: there will be no letter.
+    public DateTime? MailDueAt { get; private set; }
+
+    // Set before the letter goes (ClaimLetterAsync).
+    public DateTime? MailedAt { get; private set; }
+
     public static Either<Error, Notification> Create(
         Guid? userId,
         string title,
@@ -52,25 +77,23 @@ public class Notification
         return notification;
     }
 
-    public Either<Error, Notification> MarkAsRead()
+    // Events that follow the first within this time fold into it.
+    public static readonly TimeSpan FoldFor = TimeSpan.FromMinutes(10);
+
+    // The time a person has to read it on the site before it is mailed.
+    public static readonly TimeSpan MailAfter = TimeSpan.FromMinutes(10);
+
+    public static Notification Of(Guid userId, NotificationRequest request, DateTime now, bool onSite, bool mail) => new()
     {
-        if (IsRead || Type == NotificationType.Global)
-            return this;
-
-        IsRead = true;
-        ReadAt = DateTime.UtcNow;
-
-        return this;
-    }
-
-    public Either<Error, Notification> MarkAsUnread()
-    {
-        if (!IsRead || Type == NotificationType.Global)
-            return this;
-
-        IsRead = false;
-        ReadAt = null;
-
-        return this;
-    }
+        UserId = userId,
+        Code = request.Code,
+        Args = request.Args,
+        Link = request.Link,
+        CampaignId = request.CampaignId,
+        ActorId = request.ActorId,
+        CreatedAt = now,
+        FoldUntil = now + FoldFor,
+        OnSite = onSite,
+        MailDueAt = mail ? now + MailAfter : null,
+    };
 }

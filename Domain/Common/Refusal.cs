@@ -31,6 +31,8 @@ public static class Refusal
     public static readonly Error RequestExists = DomainError.Of("friend-request.already-exists", "Pending friend request already exists", NoStatus);
     public static readonly Error RequestStillPending = DomainError.Of("friend-request.still-pending", "You cannot delete pending request.", NoStatus);
 
+    public static readonly Error UnsubscribeKeyInvalid = DomainError.Of("notification.unsubscribe-key-invalid", "The unsubscribe link is not valid", 404);
+
     public static Error RequestNotFound(string text) => DomainError.Of(new Message("friend-request.not-found", text), 404);
 
     // Accepted, rejected, withdrawn or deleted: nothing is left to decide.

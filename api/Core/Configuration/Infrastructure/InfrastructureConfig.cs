@@ -1,6 +1,7 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Application.Commands.User.Users.CreateUserData;
+using Application.Consumers.Notifications.NotificationRequested;
 using Application.Consumers.Users.UserCreated;
 using Application.Core.Mediatr.Behaviors;
 using Application.Interfaces.Storage;
@@ -18,6 +19,7 @@ public static class InfrastructureConfig
         services.AddMassTransit(x =>
         {
             x.AddConsumer<UserCreatedConsumer>();
+            x.AddConsumer<NotificationRequestedConsumer>();
             x.UsingRabbitMq((context, cfg) =>
             {
                 cfg.UseRawJsonDeserializer();
@@ -28,6 +30,11 @@ public static class InfrastructureConfig
                 });
                 cfg.ReceiveEndpoint("user-service-user-created",
                     e => { e.ConfigureConsumer<UserCreatedConsumer>(context); });
+                cfg.ReceiveEndpoint("user-service-notification-requested", e =>
+                {
+                    e.UseMessageRetry(r => r.Intervals(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)));
+                    e.ConfigureConsumer<NotificationRequestedConsumer>(context);
+                });
             });
         });
         services.AddMediatR(cfg => { cfg.RegisterServicesFromAssembly(typeof(CreateUserDataCommand).Assembly); });

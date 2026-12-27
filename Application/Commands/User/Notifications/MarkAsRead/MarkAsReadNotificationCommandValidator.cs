@@ -6,6 +6,8 @@ public class MarkAsReadNotificationCommandValidator : AbstractValidator<MarkAsRe
 {
     public MarkAsReadNotificationCommandValidator()
     {
-        RuleFor(x => x.NotificationId).NotEmpty().WithName("Notification id");
+        RuleFor(x => x.Ids).NotEmpty().When(x => !x.All);
+        RuleFor(x => x.Ids).Empty().When(x => x.All);
+        RuleFor(x => x.Ids).Must(ids => ids is null || ids.Count <= 100).WithMessage("At most 100 notifications at once.");
     }
 }

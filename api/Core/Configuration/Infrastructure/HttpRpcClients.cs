@@ -1,23 +1,17 @@
+using Application.Core.Notifications;
+using Application.Interfaces.Mail;
+using EdjCase.JsonRpc.Client;
+using Persistence.Rpc;
+
 namespace api.Core.Configuration.Infrastructure;
 
 public static class HttpRpcClients
 {
     public static IServiceCollection AddHttpRpcClients(this IServiceCollection services, IConfiguration configuration)
     {
-        /*
-        var authServiceUri = new Uri(configuration["RpcServices:AuthService"] ?? "");
-            
-        services.AddSingleton<IAuthService>(_ =>
-        {
-            var httpClient = new HttpRpcClientBuilder(authServiceUri)
-                .ConfigureHttp(opt =>
-                {
-                    opt.Headers = [("Accept", "application/json")];
-                })
-                .Build();
-            return new AuthRpcClient(httpClient);
-        });
-        */
+        var mailServiceUri = new Uri(configuration["RpcServices:MailService"]!);
+        services.AddSingleton<INotificationMailer>(provider => new MailRpcClient(
+            new HttpRpcClientBuilder(mailServiceUri).Build(), provider.GetRequiredService<UnsubscribeKeys>()));
         return services;
     }
 }

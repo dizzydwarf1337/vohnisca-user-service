@@ -165,11 +165,11 @@ public class RefusalTests
     [Fact]
     public void WhatHasNoCode_IsNotReached()
     {
-        // The chats have no methods, nor have the notifications; a profile is made by the bus, which nobody reads an answer of.
+        // The chats have no methods, nor has writing a notification by hand or unreading one; a profile is made by the bus, which nobody reads an answer of.
         string[] unreached =
         [
             "Chat.cs", "Message.cs", "MessageAttachment.cs", "MessageReadStatus.cs", "MessageReadStatusRepository.cs", "Notification.cs",
-            "SendNotificationCommandHandler.cs", "MarkAsReadNotificationCommandHandler.cs", "MarkAsUnreadNotificationCommandHandler.cs",
+            "SendNotificationCommandHandler.cs", "MarkAsUnreadNotificationCommandHandler.cs",
             "UserCreatedConsumer.cs", "CreateUserDataCommandHandler.cs",
         ];
         var left = Sources().Where(s => Regex.IsMatch(s.Line, @"(?<!\w)Error\.New\(") && !unreached.Contains(s.File)).GroupBy(s => s.File).ToDictionary(g => g.Key, g => g.Count());

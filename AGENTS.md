@@ -30,7 +30,15 @@ PostgreSQL). Вход — JSON-RPC от gateway; профиль создаётс
 - Request-иерархия `PublicRequest`/`UserRequest`/`AdminRequest` от `AuthorizedRequest`; behaviors:
   Validation → UserAuthorization/AdminAuthorization → Exception.
 - Методы: User (GetMe, UpdateUserData, GetUser, DeleteProfilePicture), FriendRequests (Send/Accept/
-  Reject/Cancel/Delete), Friends (GetFriends, DeleteFriend).
+  Reject/Cancel/Delete), Friends (GetFriends, DeleteFriend), Notifications (ListMyNotifications, UnreadCount, MarkRead,
+  GetNotificationSettings, SetNotificationSettings; без входа - UnsubscribeFromMail).
+- **Уведомления** приходят только событием `notification.requested` (`NotificationRequestedConsumer`); текста в базе нет, только
+  `code` и `args`. Новый вид вносится в `Domain/Models/Notifications/NotificationKinds.cs`. Всё, что меняет уведомления человека,
+  идёт через `NotificationRepository` одним запросом или под замком `Locked`: `UpdateAsync` целой строки затрёт склейку и чтение.
+- **Письма уведомлений** собирает `NotificationWorker` и отдаёт почтовому сервису по JSON-RPC (`RpcServices:MailService`). Включаются
+  переменной `NOTIFICATION_MAIL_ENABLED=true`, без неё не копятся и не уходят. Письмо помечается отправленным до отправки: сбой теряет
+  его, но не повторяет.
+- **В журналы не попадают почта и id людей:** значения параметров EF выключены, `EnableSensitiveDataLogging` не возвращать.
 - **Отказ как данные**: рядом с английским текстом ответ несёт `ErrorCode`, `Args` и `FieldErrors` (`RpcResponse`). Отказы
   собраны в `Domain/Common/Refusal.cs`; `Message`, `DomainError` и `Invalid` - копии файлов мастерской, правятся там же.
   Новый код вносится в `Tests/errors-user.json`, его сверяет `RefusalTests`; `Error.New(text)` доходит до человека как

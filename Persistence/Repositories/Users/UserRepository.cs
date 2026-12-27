@@ -23,7 +23,6 @@ public class UserRepository : IUserRepository
     {
         return await _context.Users
             .Include(x => x.Friends)
-            .Include(x => x.Notifications)
             .Include(x => x.ReceivedFriendRequests)
             .Include(x => x.SentFriendRequests)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

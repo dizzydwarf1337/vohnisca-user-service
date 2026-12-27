@@ -26,7 +26,6 @@ public static class AddDatabaseExtension
 
             if (environment.IsDevelopment())
             {
-                options.EnableSensitiveDataLogging();
                 options.EnableDetailedErrors();
                 options.LogTo(Console.WriteLine, LogLevel.Information);
             }
