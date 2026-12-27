@@ -43,6 +43,7 @@ public static class Refusal
     public static readonly Error MessagesToFriendsOnly = DomainError.Of("chat.friends-only", "You can only message your friends", 403);
 
     public static readonly Error NotificationNotFound = DomainError.Of("notification.not-found", "Notification not found", 404);
+    public static readonly Error UnsubscribeKeyInvalid = DomainError.Of("notification.unsubscribe-key-invalid", "The unsubscribe link is not valid", 404);
 
     public static readonly Error CampaignNotFound = DomainError.Of("campaign.not-found", "Campaign not found", 404);
     public static readonly Error SessionNotFound = DomainError.Of("schedule.session-not-found", "The planned session is not found", 404);

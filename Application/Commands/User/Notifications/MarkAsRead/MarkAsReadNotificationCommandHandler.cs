@@ -12,13 +12,15 @@ public class MarkAsReadNotificationCommandHandler(IUserData data) : IRequestHand
 {
     public async Task<Either<Error, Unit>> Handle(MarkAsReadNotificationCommand command, CancellationToken cancellationToken)
     {
-        var notification = await data.Notifications.FirstOrDefaultAsync(
-            n => n.Id == command.NotificationId && n.UserId == command.AuthorizeData.UserId, cancellationToken);
-        if (notification is null)
+        // One statement: an event may fold into it or a letter take it meanwhile (INotificationInbox).
+        var read = await data.Notifications
+            .Where(n => n.Id == command.NotificationId && n.UserId == command.AuthorizeData.UserId && n.OnSite)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.IsRead, true)
+                .SetProperty(n => n.ReadAt, n => n.ReadAt ?? DateTime.UtcNow)
+                .SetProperty(n => n.MailDueAt, (DateTime?)null), cancellationToken);
+        if (read == 0)
             return Refusal.NotificationNotFound;
-
-        notification.MarkAsRead();
-        await data.SaveChangesAsync(cancellationToken);
         return Unit.Default;
     }
 }

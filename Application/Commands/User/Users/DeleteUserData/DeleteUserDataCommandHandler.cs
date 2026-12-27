@@ -36,6 +36,9 @@ public class DeleteUserDataCommandHandler(IUserData data, IPublishEndpoint publi
         user.Delete();
         data.FriendRequests.RemoveRange(await data.FriendRequests.Where(r => r.SentBy == id || r.SentTo == id).ToListAsync(cancellationToken));
         data.Notifications.RemoveRange(await data.Notifications.Where(n => n.UserId == id || n.ActorId == id).ToListAsync(cancellationToken));
+        // The row of the user stays, and with it what would go by a foreign key.
+        data.NotificationSettings.RemoveRange(await data.NotificationSettings.Where(s => s.UserId == id).ToListAsync(cancellationToken));
+        data.NotificationEvents.RemoveRange(await data.NotificationEvents.Where(e => e.UserId == id).ToListAsync(cancellationToken));
         data.UserBlocks.RemoveRange(await data.UserBlocks.Where(b => b.BlockerId == id || b.BlockedId == id).ToListAsync(cancellationToken));
         data.PlayedSessions.RemoveRange(await data.PlayedSessions.Where(p => p.UserId == id).ToListAsync(cancellationToken));
         data.TableSeats.RemoveRange(await data.TableSeats.Where(s => s.UserId == id).ToListAsync(cancellationToken));

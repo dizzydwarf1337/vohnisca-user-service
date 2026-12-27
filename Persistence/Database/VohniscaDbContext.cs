@@ -22,6 +22,8 @@ public class VohniscaDbContext : DbContext, IUserData
     public DbSet<MessageAttachment> MessageAttachments { get; set; }
     public DbSet<MessageReadStatus> MessageReadStatuses { get; set; }
     public DbSet<Notification> Notifications { get; set; }
+    public DbSet<NotificationSettings> NotificationSettings { get; set; }
+    public DbSet<NotificationEvent> NotificationEvents { get; set; }
     public DbSet<FriendRequest> FriendRequests { get; set; }
     public DbSet<UserBlock> UserBlocks { get; set; }
     public DbSet<PlayedSession> PlayedSessions { get; set; }
@@ -47,6 +49,8 @@ public class VohniscaDbContext : DbContext, IUserData
         modelBuilder.ApplyConfiguration(new ConfigureMessageAttachments());
         modelBuilder.ApplyConfiguration(new ConfigureMessageReadStatuses());
         modelBuilder.ApplyConfiguration(new ConfigureNotifications());
+        modelBuilder.ApplyConfiguration(new ConfigureNotificationSettings());
+        modelBuilder.ApplyConfiguration(new ConfigureNotificationEvents());
         modelBuilder.ApplyConfiguration(new ConfigureFriendRequests());
         modelBuilder.ApplyConfiguration(new ConfigureUserBlocks());
         modelBuilder.ApplyConfiguration(new ConfigurePlay());

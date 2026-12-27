@@ -82,6 +82,10 @@
     "en": "Notification not found",
     "args": []
   },
+  "notification.unsubscribe-key-invalid": {
+    "en": "The unsubscribe link is not valid",
+    "args": []
+  },
   "permission.denied": {
     "en": "You may not do this in the campaign: {anyOf} is needed",
     "args": [

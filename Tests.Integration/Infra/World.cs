@@ -1,9 +1,12 @@
 using System.Security.Claims;
 using Application.Commands.User.Users.CreateUserData;
+using Application.Consumers.Notifications.NotificationRequested;
 using Application.Core.Mediatr.Behaviors;
+using Application.Core.Notifications;
 using Application.Core.Schedule;
 using Application.Interfaces.Campaigns;
 using Application.Interfaces.Data;
+using Application.Interfaces.Notifications;
 using Application.Interfaces.Realtime;
 using Application.Interfaces.Storage;
 using Application.Queries.User.Chats;
@@ -20,6 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Persistence.Database;
 using Persistence.Jobs;
+using Persistence.Notifications;
 using Testcontainers.PostgreSql;
 using Unit = LanguageExt.Unit;
 
@@ -66,6 +70,10 @@ public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage, ICampai
         services.AddSchedule();
         services.AddSingleton<ICampaigns>(this);
         services.AddSingleton<JobRunner>();
+        services.AddScoped<INotificationInbox, NotificationInbox>();
+        services.AddSingleton(new NotificationMail(true));
+        services.AddSingleton(Keys);
+        services.AddScoped<NotificationRequestedConsumer>();
         _services = services.BuildServiceProvider();
         await Data(d => ((VohniscaDbContext)d).Database.MigrateAsync());
     }
@@ -132,6 +140,45 @@ public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage, ICampai
     public Task<int> RunJobs() => _services.GetRequiredService<JobRunner>().RunDue(default);
     public Task PrepareJobs() => _services.GetRequiredService<JobRunner>().Prepare(default);
 
+    // ---- The news of the campaigns ----
+
+    public UnsubscribeKeys Keys { get; } = new("secret");
+
+    // What the open pages were told, whole.
+    public List<(Guid User, GetNotificationsQuery.Item Item)> Shown { get; } = [];
+
+    // As the bus brings it, with no behavior between.
+    public async Task Receive(NotificationRequestedEvent message)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<NotificationRequestedConsumer>().Consume(Brought.With(message));
+    }
+
+    public async Task<T> Inbox<T>(Func<INotificationInbox, Task<T>> act)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await act(scope.ServiceProvider.GetRequiredService<INotificationInbox>());
+    }
+
+    public class Brought : System.Reflection.DispatchProxy
+    {
+        private NotificationRequestedEvent _message = null!;
+
+        public static ConsumeContext<NotificationRequestedEvent> With(NotificationRequestedEvent message)
+        {
+            var context = Create<ConsumeContext<NotificationRequestedEvent>, Brought>();
+            ((Brought)(object)context)._message = message;
+            return context;
+        }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) => method!.Name switch
+        {
+            "get_Message" => _message,
+            "get_CancellationToken" => CancellationToken.None,
+            _ => throw new NotSupportedException(method.Name),
+        };
+    }
+
     // ---- The campaign service ----
 
     public Dictionary<Guid, (string Title, List<ICampaigns.Member> Members, long Version)> Campaigns { get; } = [];
@@ -152,13 +199,17 @@ public sealed class World : IAsyncLifetime, IUserNotifier, IBlobStorage, ICampai
 
     // ---- What goes out ----
 
-    public Task Notified(Guid userId, GetNotificationsQuery.Item notification) => Tell(userId, $"notified {notification.Kind}");
+    public Task Notified(Guid userId, GetNotificationsQuery.Item notification)
+    {
+        lock (Shown) Shown.Add((userId, notification));
+        return Tell(userId, $"notified {notification.Kind}");
+    }
     public Task MessageReceived(Guid userId, ChatMessage message) => Tell(userId, $"message {message.Content}");
     public Task MessageDeleted(Guid userId, Guid chatId, Guid messageId) => Tell(userId, "message deleted");
     public Task ChatRead(Guid userId, Guid chatId, Guid by) => Tell(userId, "chat read");
     public async Task FriendsChanged(params Guid[] userIds) { foreach (var id in userIds) await Tell(id, "friends"); }
     public async Task ScheduleChanged(IReadOnlyCollection<Guid> userIds) { foreach (var id in userIds) await Tell(id, "schedule"); }
-    private Task Tell(Guid user, string what) { Told.Add((user, what)); return Task.CompletedTask; }
+    private Task Tell(Guid user, string what) { lock (Told) Told.Add((user, what)); return Task.CompletedTask; }
 
     public List<string> Deleted { get; } = [];
     public Task<Either<Error, Uri>> SaveFileAsync(BlobUploadRequest request, CancellationToken cancellationToken)

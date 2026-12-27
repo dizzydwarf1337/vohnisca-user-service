@@ -12,8 +12,11 @@ public class MarkAllNotificationsAsReadCommandHandler(IUserData data)
 {
     public async Task<Either<Error, Unit>> Handle(MarkAllNotificationsAsReadCommand command, CancellationToken cancellationToken)
     {
-        await data.Notifications.Where(n => n.UserId == command.AuthorizeData.UserId && !n.IsRead)
-            .ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true).SetProperty(n => n.ReadAt, DateTime.UtcNow), cancellationToken);
+        await data.Notifications.Where(n => n.UserId == command.AuthorizeData.UserId && n.OnSite && !n.IsRead)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.IsRead, true)
+                .SetProperty(n => n.ReadAt, DateTime.UtcNow)
+                .SetProperty(n => n.MailDueAt, (DateTime?)null), cancellationToken);
         return Unit.Default;
     }
 }

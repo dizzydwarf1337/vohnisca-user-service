@@ -14,7 +14,8 @@ builder.Configuration
 
 builder.Services
     .AddDatabase(builder.Configuration, builder.Environment)
-    .AddApplicationServices()
+    .AddApplicationServices(builder.Configuration)
+    .AddHttpRpcClients(builder.Configuration)
     .AddInfrastructure(builder.Configuration)
     .AddAppServices(builder.Configuration)
     .AddCorsPolicy();

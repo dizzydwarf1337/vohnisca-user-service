@@ -14,7 +14,7 @@ public class GetNotificationsQueryHandler(IUserData data)
     public async Task<Either<Error, PaginationResponse<GetNotificationsQuery.Item>>> Handle(GetNotificationsQuery query, CancellationToken cancellationToken)
     {
         var page = await data.Notifications.AsNoTracking()
-            .Where(n => n.UserId == query.AuthorizeData.UserId)
+            .Where(n => n.UserId == query.AuthorizeData.UserId && n.OnSite)
             .OrderByDescending(n => n.CreatedAt).ThenBy(n => n.Id)
             .Include(n => n.Actor)
             .ToPageAsync(query.Pagination, cancellationToken);

@@ -19,5 +19,7 @@ public enum NotificationKind
     PollStarted,
     PollSettled,
     PollEnded,
-    PollDropped
+    PollDropped,
+    // News of a campaign (notification.requested): its phrase is chosen by Code, not by this.
+    Campaign
 }

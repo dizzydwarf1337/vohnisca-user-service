@@ -23,7 +23,7 @@ public class GetMeQueryHandler(IUserData data) : IRequestHandler<GetMeQuery, Eit
             Friends = u.Friends.Count,
             Online = u.Friends.Count(f => !f.UserSettings.HideOnline && f.LastSeenAt > since),
             Requests = u.ReceivedFriendRequests.Count(r => r.Status == FriendRequestStatus.Pending),
-            Notifications = u.Notifications.Count(n => !n.IsRead),
+            Notifications = u.Notifications.Count(n => !n.IsRead && n.OnSite),
             Messages = data.Messages.Count(m => m.Chat.Participants.Any(p => p.Id == id) && m.SenderId != id && !m.IsDeleted
                 && m.ReadStatuses.All(r => r.UserId != id)),
         }).FirstOrDefaultAsync(cancellationToken);

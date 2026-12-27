@@ -15,6 +15,8 @@ public interface IUserData
     DbSet<FriendRequest> FriendRequests { get; }
     DbSet<UserBlock> UserBlocks { get; }
     DbSet<Notification> Notifications { get; }
+    DbSet<NotificationSettings> NotificationSettings { get; }
+    DbSet<NotificationEvent> NotificationEvents { get; }
     DbSet<Chat> Chats { get; }
     DbSet<Message> Messages { get; }
     DbSet<MessageReadStatus> MessageReadStatuses { get; }

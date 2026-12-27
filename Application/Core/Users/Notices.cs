@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Application.Interfaces.Data;
 using Application.Queries.User.Notifications.GetNotifications;
 using Domain.Models.Notifications;
@@ -30,5 +31,6 @@ public static class Notices
     public static GetNotificationsQuery.Item ToItem(this Notification n, User? actor) => new(
         n.Id, n.Kind, n.Title, n.Content, n.IsRead, n.CreatedAt,
         actor is null ? null : new GetNotificationsQuery.Person(actor.Id, actor.UserName, actor.ProfilePicturePath),
-        n.SubjectId, n.Args);
+        n.SubjectId, n.Args,
+        n.Code, n.EventArgs is null ? null : JsonSerializer.Deserialize<JsonElement>(n.EventArgs), n.Link, n.CampaignId, n.Count);
 }

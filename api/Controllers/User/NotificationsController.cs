@@ -1,5 +1,8 @@
 using Application.Commands.User.Notifications.MarkAllAsRead;
 using Application.Commands.User.Notifications.MarkAsRead;
+using Application.Commands.User.Notifications.SetNotificationSettings;
+using Application.Commands.User.Notifications.UnsubscribeFromMail;
+using Application.Queries.User.Notifications.GetNotificationSettings;
 using Application.Queries.User.Notifications.GetNotifications;
 using MediatR;
 
@@ -15,4 +18,13 @@ public class NotificationsController(IMediator mediator) : BaseController(mediat
 
     public async Task<object> MarkAllNotificationsAsRead()
         => await HandleRpcResponse(new MarkAllNotificationsAsReadCommand());
+
+    public async Task<object> GetNotificationSettings()
+        => await HandleRpcResponse(new GetNotificationSettingsQuery());
+
+    public async Task<object> SetNotificationSettings(SetNotificationSettingsCommand request)
+        => await HandleRpcResponse(request);
+
+    public async Task<object> UnsubscribeFromMail(UnsubscribeFromMailCommand request)
+        => await HandleRpcResponse(request);
 }
