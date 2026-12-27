@@ -1,0 +1,17 @@
+using Application.Core.Mediatr.Requests;
+using Domain.Models.Users.Enums;
+using Unit = LanguageExt.Unit;
+
+namespace Application.Commands.User.Settings.UpdateSettings;
+
+// What isn't sent stays as it is: the page saves one switch at a time.
+public class UpdateSettingsCommand : UserRequest<Unit>
+{
+    public bool? IsPrivate { get; set; }
+    public bool? HideOnline { get; set; }
+    public bool? HideCampaigns { get; set; }
+    public bool? HideStats { get; set; }
+    public FriendRequestPolicy? FriendRequests { get; set; }
+    public bool? NotifyFriendRequests { get; set; }
+    public bool? NotifyFriendAccepted { get; set; }
+}

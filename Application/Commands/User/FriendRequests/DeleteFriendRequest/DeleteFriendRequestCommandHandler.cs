@@ -1,41 +1,32 @@
-using Application.Core.Extensions;
+using Application.Interfaces.Data;
+using Application.Interfaces.Realtime;
 using Domain.Common;
-using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using LanguageExt;
 using LanguageExt.Common;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Unit = LanguageExt.Unit;
 
 namespace Application.Commands.User.FriendRequests.DeleteFriendRequest;
 
-public class DeleteFriendRequestCommandHandler : IRequestHandler<DeleteFriendRequestCommand, Either<Error, Unit>>
+public class DeleteFriendRequestCommandHandler(IUserData data, IUserNotifier notifier)
+    : IRequestHandler<DeleteFriendRequestCommand, Either<Error, Unit>>
 {
-    private readonly IFriendRequestRepository _friendRequestRepository;
-
-    public DeleteFriendRequestCommandHandler(IFriendRequestRepository friendRequestRepository)
+    public async Task<Either<Error, Unit>> Handle(DeleteFriendRequestCommand command, CancellationToken cancellationToken)
     {
-        _friendRequestRepository = friendRequestRepository;
+        var userId = command.AuthorizeData.UserId;
+        var request = await data.FriendRequests.FirstOrDefaultAsync(r => r.Id == command.Id, cancellationToken);
+        if (request is null || request.SentBy != userId && request.SentTo != userId)
+            return Refusal.RequestNotFound("Friend request not found");
+
+        return await request.Delete().BindAsync(r => Save(r, cancellationToken));
     }
 
-    public async Task<Either<Error, Unit>> Handle(DeleteFriendRequestCommand request,
-        CancellationToken cancellationToken)
+    private async Task<Either<Error, Unit>> Save(FriendRequest request, CancellationToken ct)
     {
-        return await GetFriendRequest(request.Id, request.AuthorizeData.UserId, cancellationToken)
-            .BindAsync(fr => fr.Delete())
-            .BindAsync(fr => _friendRequestRepository.UpdateAsync(fr, cancellationToken))
-            .MapToUnitAsync();
-    }
-
-    private async Task<Either<Error, FriendRequest>> GetFriendRequest(Guid id, Guid userId, CancellationToken token)
-    {
-        var request = (await _friendRequestRepository.GetByIdAsync(id, token)).Value();
-
-        if (request == null)
-            return Refusal.RequestNotFound("Friend request not found.");
-        if (request.SentBy != userId && request.SentTo != userId)
-            return Refusal.RequestNotFound("Friend request not found.");
-
-        return request;
+        await data.SaveChangesAsync(ct);
+        await notifier.FriendsChanged(request.SentBy, request.SentTo);
+        return Unit.Default;
     }
 }

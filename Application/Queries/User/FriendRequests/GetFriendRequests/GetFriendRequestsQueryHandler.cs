@@ -1,5 +1,5 @@
 using Application.Core.Responses;
-using Domain.Interfaces.Users;
+using Application.Interfaces.Data;
 using Domain.Models.Users.Enums;
 using LanguageExt;
 using LanguageExt.Common;
@@ -8,58 +8,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Application.Queries.User.FriendRequests.GetFriendRequests;
 
-public class
-    GetFriendRequestsQueryHandler : IRequestHandler<GetFriendRequestsQuery,
-    Either<Error, PaginationResponse<GetFriendRequestsQuery.FriendRequest>>>
+public class GetFriendRequestsQueryHandler(IUserData data)
+    : IRequestHandler<GetFriendRequestsQuery, Either<Error, PaginationResponse<GetFriendRequestsQuery.FriendRequest>>>
 {
-    private readonly IFriendRequestRepository _friendRequestRepository;
-    private readonly IUserRepository _userRepository;
-
-    public GetFriendRequestsQueryHandler(IFriendRequestRepository friendRequestRepository,
-        IUserRepository userRepository)
-    {
-        _friendRequestRepository = friendRequestRepository;
-        _userRepository = userRepository;
-    }
-
-    public async Task<Either<Error, PaginationResponse<GetFriendRequestsQuery.FriendRequest>>> Handle(
-        GetFriendRequestsQuery request,
-        CancellationToken cancellationToken)
-    {
-        var baseQuery = _friendRequestRepository.GetAllEntities()
-            .Where(x =>
-                x.SentTo == request.AuthorizeData.UserId &&
-                x.Status != FriendRequestStatus.Deleted &&
-                x.Status != FriendRequestStatus.Cancelled
-            );
-
-        var totalCount = await baseQuery.CountAsync(cancellationToken);
-        var pagesCount = (int)Math.Ceiling(totalCount / (double)request.Pagination.PageSize);
-        var hasNextPage = request.Pagination.Page < pagesCount;
-
-        var friendRequests = await baseQuery
-            .Skip(request.Pagination.Page - 1)
-            .Take(request.Pagination.PageSize)
-            .ToListAsync(cancellationToken);
-
-        var senderIds = friendRequests.Select(fr => fr.SentBy).Distinct().ToList();
-
-        var senders = await _userRepository.GetAllEntities()
-            .Where(u => senderIds.Contains(u.Id))
-            .Select(u => new { u.Id, u.UserName })
-            .ToListAsync(cancellationToken);
-
-        var senderDict = senders.ToDictionary(u => u.Id, u => u.UserName);
-
-        var resultArray = friendRequests.Select(fr => new GetFriendRequestsQuery.FriendRequest(
-            fr.Id,
-            senderDict.GetValueOrDefault(fr.SentBy, "Unknown"),
-            fr.Status,
-            fr.SentAt,
-            fr.StatusChangedAt
-        )).ToArray();
-
-        return new PaginationResponse<GetFriendRequestsQuery.FriendRequest>(request.Pagination.Page,
-            request.Pagination.PageSize, hasNextPage, pagesCount, resultArray);
-    }
+    public async Task<Either<Error, PaginationResponse<GetFriendRequestsQuery.FriendRequest>>> Handle(GetFriendRequestsQuery query, CancellationToken cancellationToken)
+        => await data.FriendRequests.AsNoTracking()
+            .Where(r => r.SentTo == query.AuthorizeData.UserId && r.Status != FriendRequestStatus.Deleted
+                && r.Status != FriendRequestStatus.Cancelled
+                && (!query.OnlyPending || r.Status == FriendRequestStatus.Pending))
+            .OrderByDescending(r => r.Status == FriendRequestStatus.Pending).ThenByDescending(r => r.SentAt).ThenBy(r => r.Id)
+            .Select(r => new GetFriendRequestsQuery.FriendRequest(
+                r.Id, r.SentBy, r.SentByUser.UserName, r.SentByUser.ProfilePicturePath, r.Status, r.SentAt, r.StatusChangedAt))
+            .ToPageAsync(query.Pagination, cancellationToken);
 }

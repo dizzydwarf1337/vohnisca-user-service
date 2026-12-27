@@ -17,6 +17,9 @@ public class Chat
     public string? AvatarUrl { get; private set; }
     
     public bool IsGroupChat { get; private set; }
+
+    // The two of a private chat, the same whoever opens it: there is one chat for a pair. Null for a group.
+    public string? PairKey { get; private set; }
     
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
     
@@ -34,32 +37,21 @@ public class Chat
     public virtual ICollection<User> Participants { get; private set; } = new List<User>();
     public virtual ICollection<Message> Messages { get; private set; } = new List<Message>();
     
-    public static Either<Error, Chat> CreatePrivateChat(
-        User receiver, 
-        User sender, 
-        string name, 
-        string? description = null,
-        string? avatarUrl = null)
+    public static string PairOf(Guid first, Guid second)
+        => first.CompareTo(second) < 0 ? $"{first:N}{second:N}" : $"{second:N}{first:N}";
+
+    // It has no name of its own: each of the two sees the other's.
+    public static Either<Error, Chat> CreatePrivateChat(User receiver, User sender)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 50)
-            return Error.New("Invalid chat name");
-        if (description is { Length: > 500 })
-            return Error.New("Invalid chat description");
-        if (avatarUrl != null && string.IsNullOrWhiteSpace(avatarUrl))
-            return Error.New("Invalid chat avatar url");
         if (receiver.Id == sender.Id)
             return Error.New("Cannot create chat with yourself");
 
-        var chat = new Chat
+        return new Chat
         {
-            Name = name,
-            Description = description,
-            AvatarUrl = avatarUrl,
             CreatedById = sender.Id,
+            PairKey = PairOf(receiver.Id, sender.Id),
             Participants = new List<User> { receiver, sender }
         };
-
-        return chat;
     }
 
     public static Either<Error, Chat> CreateGroupChat(

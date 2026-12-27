@@ -36,7 +36,8 @@ public class Message
         Guid chatId,
         Guid senderId,
         string? content = null,
-        Guid? replyToMessageId = null)
+        Guid? replyToMessageId = null,
+        Guid? id = null)
     {
         if (chatId == Guid.Empty)
             return Error.New("Invalid chat id");
@@ -49,6 +50,8 @@ public class Message
 
         var message = new Message
         {
+            // The sender's own id, if given: a message sent again is told by it.
+            Id = id ?? Guid.NewGuid(),
             ChatId = chatId,
             SenderId = senderId,
             Content = content,

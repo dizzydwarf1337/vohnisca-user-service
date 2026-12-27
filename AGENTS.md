@@ -1,8 +1,9 @@
 # Agents — vohnisca-user-service
 
 ## Identity
-Профили пользователей, друзья и уведомления. Единственный .NET-сервис с собственной БД (EF Core +
-PostgreSQL). Вход — JSON-RPC от gateway; профиль создаётся по событию RabbitMQ после регистрации.
+Профили, друзья и заявки, чёрный список, личные сообщения, уведомления, настройки приватности, сетевой статус и
+статистика сыгранного. БД — EF Core + PostgreSQL. Вход — JSON-RPC от gateway и хаб `/hubs/user` (SignalR, через gateway);
+с другими сервисами — только события RabbitMQ.
 
 ## Stack
 - C# **.NET 10** (не 9 — не переноси API вслепую из gateway/mail).
@@ -16,7 +17,9 @@ PostgreSQL). Вход — JSON-RPC от gateway; профиль создаётс
 
 ## Verification
 - Сборка: `dotnet build vohnisca-user-service/vohnisca-user-service.sln`
-- Тесты: `dotnet test vohnisca-user-service/vohnisca-user-service.sln` (точечно `--filter <TestName>`).
+- Тесты: `dotnet test vohnisca-user-service/vohnisca-user-service.sln` (точечно `--filter <TestName>`). `Tests` — без
+  внешних сервисов; `Tests.Integration` поднимает PostgreSQL сам (Testcontainers) или берёт готовый из
+  `VOHNISCA_TEST_POSTGRES` и делает в нём свою временную базу. CI — `.github/workflows/ci.yml`.
 
 ## Эталон
 - Команда: `vohnisca-user-service/Application/Commands/User/Users/UpdateUserData/`.
@@ -29,8 +32,19 @@ PostgreSQL). Вход — JSON-RPC от gateway; профиль создаётс
   контейнера миграции прогоняются автоматически (`db.Database.Migrate()`).
 - Request-иерархия `PublicRequest`/`UserRequest`/`AdminRequest` от `AuthorizedRequest`; behaviors:
   Validation → UserAuthorization/AdminAuthorization → Exception.
-- Методы: User (GetMe, UpdateUserData, GetUser, DeleteProfilePicture), FriendRequests (Send/Accept/
-  Reject/Cancel/Delete), Friends (GetFriends, DeleteFriend).
+- Методы: профиль (`GetMe`, `GetUser`, `GetUserStats`, `SearchUsers`, `UpdateUserData`, `DeleteProfilePicture`), настройки
+  (`GetSettings`, `UpdateSettings`), чёрный список (`BlockUser`, `UnblockUser`, `GetBlockedUsers`), заявки (`Send/Accept/Reject/
+  Cancel/DeleteFriendRequest`, `ReceivedFriendRequests`, `SentFriendRequests`), друзья (`GetFriends`, `DeleteFriend`), уведомления
+  (`GetNotifications`, `MarkNotificationAsRead`, `MarkAllNotificationsAsRead`), сообщения (`GetChats`, `OpenChat`, `GetMessages`,
+  `SendMessage`, `ReadChat`, `DeleteMessage`).
+- Данные — `IUserData` (EF без репозиториев). Кто кого видит и кому кто: `Application/Core/Users/Relations.cs`; в сети ли и
+  за каким столом: `Presence.cs` там же. Скрытое настройками решается здесь, а не на фронте: спрятанного в ответе нет.
+- **Хаб** (`api/Realtime`): `Notified`, `MessageReceived`, `MessageDeleted`, `ChatRead`, `FriendsChanged`. Подключения хранятся в
+  памяти процесса: второй экземпляр сервиса потребует общего backplane.
+- **События**: слушаем `user-created`, `user-email-changed`, `user-deleted` (auth), `session-played`, `table-live` (session).
+  При старте с пустой историей спрашиваем её у session service (`session-results-requested`). Публикация идёт через outbox
+  MassTransit: в обработчике публиковать **до** `SaveChangesAsync`, иначе событие не уйдёт.
+- Удалённый пользователь остаётся строкой `deleted-…` без личных данных: его сообщения у собеседников не пропадают.
 - **Отказ как данные**: рядом с английским текстом ответ несёт `ErrorCode`, `Args` и `FieldErrors` (`RpcResponse`). Отказы
   собраны в `Domain/Common/Refusal.cs`; `Message`, `DomainError` и `Invalid` - копии файлов мастерской, правятся там же.
   Новый код вносится в `Tests/errors-user.json`, его сверяет `RefusalTests`; `Error.New(text)` доходит до человека как

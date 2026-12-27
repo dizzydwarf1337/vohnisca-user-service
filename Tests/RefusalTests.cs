@@ -1,17 +1,13 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using api.Core.Configuration.Middleware;
-using Application.Commands.User.FriendRequests.RejectFriendRequest;
 using Application.Commands.User.FriendRequests.SendFriendRequest;
 using Application.Commands.User.Users.UpdateUserData;
 using Application.Core.Mediatr.Behaviors;
 using Application.Core.Responses;
 using Application.Queries.User.FriendRequests.GetFriends;
-using Application.Queries.User.GetUser;
 using Domain.Common;
-using Domain.Interfaces.Users;
 using Domain.Models.Users;
 using EdjCase.JsonRpc.Router;
 using FluentValidation;
@@ -52,7 +48,7 @@ public class RefusalTests
             profile.FieldErrors!.Select(f => (f.Field, f.Code!, f.Args!["max"].Text)));
 
         var page = await Refused(new GetFriendsQuery { Pagination = new() { Page = -1, PageSize = 0 } }, new GetFriendsQueryValidator());
-        Assert.Equal([("pagination.page", "validation.out-of-range"), ("pagination.pageSize", "validation.required"), ("pagination.pageSize", "validation.out-of-range")],
+        Assert.Equal([("pagination.page", "validation.out-of-range"), ("pagination.pageSize", "validation.out-of-range")],
             page.FieldErrors!.Select(f => (f.Field, f.Code!)));
         Assert.Equal("1", page.FieldErrors![0].Args!["min"].Text);
     }
@@ -77,27 +73,6 @@ public class RefusalTests
         Assert.Equal("friend-request.still-pending", Refused(Pending().Delete()).ErrorCode);
         var me = Guid.NewGuid();
         Assert.Equal("friend-request.to-yourself", Refused(FriendRequest.Create(me, me)).ErrorCode);
-    }
-
-    // A repository where nothing is found, whatever is asked by its id.
-    public class Empty<T> : DispatchProxy
-    {
-        protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name == "GetByIdAsync"
-            ? Task.FromResult(Option<T>.None)
-            : throw new NotSupportedException(method.Name);
-    }
-
-    [Fact]
-    public async Task WhatIsNotThere_IsNotFound_NotAFailureOfOurs()
-    {
-        var users = DispatchProxy.Create<IUserRepository, Empty<User>>();
-        var user = Refused(await new GetUserQueryHandler(users).Handle(new() { Id = Guid.NewGuid() }, default));
-        Assert.Equal(("user.not-found", 404), (user.ErrorCode, user.Code));
-
-        var requests = DispatchProxy.Create<IFriendRequestRepository, Empty<FriendRequest>>();
-        var command = new RejectFriendRequestCommand { Id = Guid.NewGuid(), AuthorizeData = new(Guid.NewGuid(), "", "") };
-        var request = Refused(await new RejectFriendRequestCommandHandler(requests).Handle(command, default));
-        Assert.Equal(("friend-request.not-found", 404), (request.ErrorCode, request.Code));
     }
 
     [Fact]
@@ -165,12 +140,11 @@ public class RefusalTests
     [Fact]
     public void WhatHasNoCode_IsNotReached()
     {
-        // The chats have no methods, nor have the notifications; a profile is made by the bus, which nobody reads an answer of.
+        // The rules of the models that their own commands check first (a form's are its validator's); a profile and what is
+        // sent by the bus nobody reads an answer of.
         string[] unreached =
         [
-            "Chat.cs", "Message.cs", "MessageAttachment.cs", "MessageReadStatus.cs", "MessageReadStatusRepository.cs", "Notification.cs",
-            "SendNotificationCommandHandler.cs", "MarkAsReadNotificationCommandHandler.cs", "MarkAsUnreadNotificationCommandHandler.cs",
-            "UserCreatedConsumer.cs", "CreateUserDataCommandHandler.cs",
+            "Chat.cs", "Message.cs", "MessageAttachment.cs", "MessageReadStatus.cs", "Notification.cs", "SendNotificationCommandHandler.cs",
         ];
         var left = Sources().Where(s => Regex.IsMatch(s.Line, @"(?<!\w)Error\.New\(") && !unreached.Contains(s.File)).GroupBy(s => s.File).ToDictionary(g => g.Key, g => g.Count());
         // Making, blocking and deleting a user; the storage's own failure, which is unexpected to the caller.

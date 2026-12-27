@@ -1,42 +1,24 @@
-using Application.Core.Extensions;
-using Domain.Interfaces.Notifications;
-using Domain.Models.Notifications;
+using Application.Interfaces.Data;
+using Domain.Common;
 using LanguageExt;
 using LanguageExt.Common;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Unit = LanguageExt.Unit;
 
 namespace Application.Commands.User.Notifications.MarkAsRead;
 
-public class MarkAsReadNotificationCommandHandler : IRequestHandler<MarkAsReadNotificationCommand, Either<Error, Unit>>
+public class MarkAsReadNotificationCommandHandler(IUserData data) : IRequestHandler<MarkAsReadNotificationCommand, Either<Error, Unit>>
 {
-    private readonly INotificationRepository _notificationRepository;
-    
-    public MarkAsReadNotificationCommandHandler(INotificationRepository notificationRepository)
-        => _notificationRepository = notificationRepository;
-    
-    public async Task<Either<Error, Unit>> Handle(MarkAsReadNotificationCommand request, CancellationToken cancellationToken)
+    public async Task<Either<Error, Unit>> Handle(MarkAsReadNotificationCommand command, CancellationToken cancellationToken)
     {
-        return await GetNotification(request.NotificationId, cancellationToken)
-            .BindAsync(n => CheckAccess(n, request.AuthorizeData!.UserId))
-            .BindAsync(n => n.MarkAsRead())
-            .BindAsync(n => _notificationRepository.UpdateAsync(n, cancellationToken))
-            .MapToUnitAsync();
-    }
+        var notification = await data.Notifications.FirstOrDefaultAsync(
+            n => n.Id == command.NotificationId && n.UserId == command.AuthorizeData.UserId, cancellationToken);
+        if (notification is null)
+            return Refusal.NotificationNotFound;
 
-    private async Task<Either<Error, Notification>> GetNotification(Guid notificationId, CancellationToken token)
-    {
-        var notification = await _notificationRepository.GetByIdAsync(notificationId, token);
-        return notification.Match<Either<Error, Notification>>(
-            Some: n => n,
-            None: Error.New("Notification not found")
-        );
-    }
-
-    private static Either<Error, Notification> CheckAccess(Notification notification, Guid userId)
-    {
-        return notification.UserId != userId
-            ? Error.New("Can read only your notifications")
-            : notification;
+        notification.MarkAsRead();
+        await data.SaveChangesAsync(cancellationToken);
+        return Unit.Default;
     }
 }

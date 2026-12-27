@@ -14,6 +14,10 @@ public class GetMeQuery : UserRequest<GetMeQuery.Result>
         bool IsPrivate,
         bool HasUnreadNotifications,
         bool HasUnreadMessages,
-        int FriendsOnline
+        int FriendsOnline,
+        int Friends,
+        int PendingRequests,
+        int UnreadNotifications,
+        int UnreadMessages
     );
 }

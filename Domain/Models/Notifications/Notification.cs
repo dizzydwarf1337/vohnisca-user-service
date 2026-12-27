@@ -22,6 +22,12 @@ public class Notification
     public DateTime? ReadAt { get; private set; }
     
     public NotificationType Type { get; private set; }
+
+    public NotificationKind Kind { get; private set; }
+
+    // Who it is about: the one who sent the request, or accepted it.
+    public Guid? ActorId { get; private set; }
+    public virtual User? Actor { get; private set; }
     
     public Guid? UserId { get; private set; }
     public virtual User? User { get; private set; } = null!;
@@ -30,7 +36,9 @@ public class Notification
         Guid? userId,
         string title,
         string content,
-        NotificationType type)
+        NotificationType type,
+        NotificationKind kind = NotificationKind.System,
+        Guid? actorId = null)
     {
         if (userId.HasValue && type == NotificationType.Global)
             return Error.New("Global notifications can't have user");
@@ -46,7 +54,9 @@ public class Notification
             UserId = userId,
             Title = title,
             Content = content,
-            Type = type
+            Type = type,
+            Kind = kind,
+            ActorId = actorId
         };
 
         return notification;

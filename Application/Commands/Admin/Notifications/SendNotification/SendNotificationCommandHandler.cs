@@ -1,40 +1,37 @@
-using Application.Core.Extensions;
-using Domain.Interfaces.Notifications;
-using Domain.Interfaces.Users;
+using Application.Core.Users;
+using Application.Interfaces.Data;
+using Application.Interfaces.Realtime;
 using Domain.Models.Notifications;
 using Domain.Models.Notifications.Enums;
 using LanguageExt;
 using LanguageExt.Common;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Unit = LanguageExt.Unit;
 
 namespace Application.Commands.Admin.Notifications.SendNotification;
 
-public class SendNotificationCommandHandler(
-    INotificationRepository notificationRepository,
-    IUserRepository userRepository)
+public class SendNotificationCommandHandler(IUserData data, IUserNotifier notifier)
     : IRequestHandler<SendNotificationCommand, Either<Error, Unit>>
 {
-
-    public async Task<Either<Error, Unit>> Handle(SendNotificationCommand request, CancellationToken cancellationToken)
+    public async Task<Either<Error, Unit>> Handle(SendNotificationCommand command, CancellationToken cancellationToken)
     {
-        return await CheckUserExists(request.UserId, request.Type, cancellationToken)
-            .BindAsync(_ => Notification.Create(request.UserId, request.Title, request.Content, request.Type))
-            .BindAsync(n => notificationRepository.SaveAsync(n, cancellationToken))
-            .MapToUnitAsync();
+        if (command.UserId is { } id && !await data.Users.AnyAsync(u => u.Id == id, cancellationToken))
+            return Error.New("User not found");
+        // There is one welcome, whatever number of times the bus brings the registration.
+        if (command.Kind == NotificationKind.Welcome
+            && await data.Notifications.AnyAsync(n => n.UserId == command.UserId && n.Kind == NotificationKind.Welcome, cancellationToken))
+            return Unit.Default;
+
+        return await Notification.Create(command.UserId, command.Title, command.Content, command.Type, command.Kind)
+            .BindAsync(n => Send(n, cancellationToken));
     }
 
-    private async Task<Either<Error, Unit>> CheckUserExists(Guid? userId, NotificationType type, CancellationToken token)
+    private async Task<Either<Error, Unit>> Send(Notification notification, CancellationToken ct)
     {
-        if (!userId.HasValue && type == NotificationType.Global)
-            return Unit.Default;
-        if (!userId.HasValue)
-            return Error.New("Invalid user id");
-        
-        var user = await userRepository.GetByIdAsync(userId.Value, token);
-        if (user.IsNone)
-            return Error.New("User not found");
-
+        data.Notifications.Add(notification);
+        await data.SaveChangesAsync(ct);
+        if (notification.UserId is { } userId) await notifier.Notified(userId, notification.ToItem(null));
         return Unit.Default;
     }
 }
