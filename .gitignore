@@ -7,3 +7,5 @@ riderModule.iml
 .gitignore
 *.xml
 *.user
+# Serilog files
+logs/
