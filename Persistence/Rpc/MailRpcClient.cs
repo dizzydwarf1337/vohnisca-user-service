@@ -20,7 +20,7 @@ public class MailRpcClient(RpcClient client, UnsubscribeKeys keys) : INotificati
             ["unsubscribeKey"] = keys.For(letter.MailKey),
             // JRaw: the client writes with Newtonsoft, which knows nothing of a JsonElement.
             ["items"] = letter.Items
-                .Select(n => new { code = n.Code, args = new JRaw(n.Args), count = n.Count, link = n.Link })
+                .Select(n => new { code = n.Code, args = new JRaw(n.EventArgs), count = n.Count, link = n.Link })
                 .ToList(),
         }));
         try

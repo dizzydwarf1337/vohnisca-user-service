@@ -4,14 +4,22 @@ using Application.Commands.User.Notifications.MarkAsRead;
 using Application.Commands.User.Notifications.SetNotificationSettings;
 using Application.Consumers.Notifications.NotificationRequested;
 using Application.Core.Notifications;
-using Application.Queries.User.Notifications.ListMyNotifications;
-using Domain.Interfaces.Notifications;
+using Application.Core.Users;
+using Application.Interfaces.Notifications;
+using Application.Interfaces.Realtime;
+using api.Core.Configuration.Middleware;
 using Domain.Models.Notifications;
+using EdjCase.JsonRpc.Router;
 using MassTransit;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Tests;
 
-// What needs no database: the message, the settings, the key of a letter. How events fold and letters are claimed is SQL.
+// What needs no database: the message, the settings, the key of a letter. How events fold and letters are claimed is SQL
+// (Tests.Integration).
 public class NotificationTests
 {
     // Remembers what it was asked to write down.
@@ -21,10 +29,15 @@ public class NotificationTests
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
-            if (method!.Name != nameof(INotificationRepository.ReceiveAsync)) throw new NotSupportedException(method.Name);
+            if (method!.Name != nameof(INotificationInbox.ReceiveAsync)) throw new NotSupportedException(method.Name);
             All.Add(((Guid)args![0]!, (NotificationRequest)args[1]!));
-            return Task.FromResult(true);
+            return Task.FromResult(new NotificationReceipt(true));
         }
+    }
+
+    public class Nobody : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => throw new NotSupportedException(method!.Name);
     }
 
     public class Context : DispatchProxy
@@ -41,11 +54,11 @@ public class NotificationTests
 
     private static async Task<List<(Guid UserId, NotificationRequest Request)>> Receive(string json, bool mail = true)
     {
-        var repository = DispatchProxy.Create<INotificationRepository, Received>();
+        var inbox = DispatchProxy.Create<INotificationInbox, Received>();
         var context = DispatchProxy.Create<ConsumeContext<NotificationRequestedEvent>, Context>();
         ((Context)(object)context).Message = JsonSerializer.Deserialize<NotificationRequestedEvent>(json, JsonSerializerOptions.Web)!;
-        await new NotificationRequestedConsumer(repository, new NotificationMail(mail)).Consume(context);
-        return ((Received)(object)repository).All;
+        await new NotificationRequestedConsumer(inbox, new NotificationMail(mail), DispatchProxy.Create<IUserNotifier, Nobody>()).Consume(context);
+        return ((Received)(object)inbox).All;
     }
 
     private static string Message(string rest) => $$"""{"eventId":"e","code":"campaign.invited","recipients":["{{Guid.Empty}}","{{Guid.Empty}}"],"email":true{{rest}}}""";
@@ -131,17 +144,41 @@ public class NotificationTests
     public void Requests_AreChecked()
     {
         var read = new MarkAsReadNotificationCommandValidator();
-        Assert.True(read.Validate(new MarkAsReadNotificationCommand { All = true }).IsValid);
-        Assert.True(read.Validate(new MarkAsReadNotificationCommand { Ids = [Guid.NewGuid()] }).IsValid);
+        Assert.True(read.Validate(new MarkAsReadNotificationCommand { NotificationId = Guid.NewGuid() }).IsValid);
         Assert.False(read.Validate(new MarkAsReadNotificationCommand()).IsValid);
-        Assert.False(read.Validate(new MarkAsReadNotificationCommand { All = true, Ids = [Guid.NewGuid()] }).IsValid);
-        Assert.False(read.Validate(new MarkAsReadNotificationCommand { Ids = Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToList() }).IsValid);
 
         var settings = new SetNotificationSettingsCommandValidator();
         Assert.True(settings.Validate(new SetNotificationSettingsCommand { MailEnabled = false }).IsValid);
         Assert.True(settings.Validate(new SetNotificationSettingsCommand { Kinds = [new() { Code = "quest.done", Site = false }] }).IsValid);
         Assert.False(settings.Validate(new SetNotificationSettingsCommand { Kinds = [new() { Code = "dragon.landed" }] }).IsValid);
+    }
 
-        Assert.False(new ListMyNotificationsQueryValidator().Validate(new ListMyNotificationsQuery { Page = 0 }).IsValid);
+    // The gateway reads the one, the open page the other: a name changed here is a field lost there.
+    [Fact]
+    public void AnItem_OnTheWire()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging().AddAppServices(new ConfigurationBuilder().AddInMemoryCollection([new("Jwt:Secret", new string('x', 32))]).Build());
+        var provider = services.BuildServiceProvider();
+        var rpc = provider.GetRequiredService<IOptions<RpcServerConfiguration>>().Value.JsonSerializerSettings!;
+        var hub = provider.GetRequiredService<IOptions<JsonHubProtocolOptions>>().Value.PayloadSerializerOptions;
+
+        var at = new DateTime(2026, 12, 27, 10, 20, 30, 123, 456, DateTimeKind.Utc);
+        var campaign = Guid.NewGuid();
+        var item = Notification.Of(Guid.NewGuid(), new NotificationRequest("e", "item.given", """{"item":{"name":"Лира"},"n":2}""", "/campaigns/1", campaign, null, false), at, true, false)
+            .ToItem(null);
+
+        foreach (var (options, name) in new (JsonSerializerOptions, Func<string, string>)[] { (rpc, n => n), (hub, JsonNamingPolicy.CamelCase.ConvertName) })
+        {
+            var json = JsonSerializer.SerializeToElement(item, options);
+            Assert.Equal(new[] { "Id", "Kind", "Title", "Content", "IsRead", "CreatedAt", "Actor", "SubjectId", "Args", "Code", "EventArgs", "Link", "CampaignId", "Count" }.Select(name),
+                json.EnumerateObject().Select(p => p.Name));
+            Assert.Equal(("campaign", "item.given", "/campaigns/1", campaign, 1),
+                (json.GetProperty(name("Kind")).GetString(), json.GetProperty(name("Code")).GetString(), json.GetProperty(name("Link")).GetString(), json.GetProperty(name("CampaignId")).GetGuid(), json.GetProperty(name("Count")).GetInt32()));
+            Assert.Equal("2026-12-27T10:20:30.123456Z", json.GetProperty(name("CreatedAt")).GetString());
+            // An object as the sender wrote it, not a string of one.
+            Assert.Equal("Лира", json.GetProperty(name("EventArgs")).GetProperty("item").GetProperty("name").GetString());
+            Assert.Equal(JsonValueKind.Null, json.GetProperty(name("Args")).ValueKind);
+        }
     }
 }

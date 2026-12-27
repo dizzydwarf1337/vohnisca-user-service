@@ -6,6 +6,6 @@ public class SendFriendRequestCommandValidator : AbstractValidator<SendFriendReq
 {
     public SendFriendRequestCommandValidator()
     {
-        RuleFor(x => x.UserName).NotEmpty().WithName("Username");
+        RuleFor(x => x.UserName).NotEmpty().MaximumLength(100).WithName("Username");
     }
 }

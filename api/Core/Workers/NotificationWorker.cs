@@ -1,6 +1,6 @@
 using Application.Core.Notifications;
 using Application.Interfaces.Mail;
-using Domain.Interfaces.Notifications;
+using Application.Interfaces.Notifications;
 
 namespace api.Core.Workers;
 
@@ -23,13 +23,13 @@ public class NotificationWorker(
             try
             {
                 using var scope = scopes.CreateScope();
-                var notifications = scope.ServiceProvider.GetRequiredService<INotificationRepository>();
+                var inbox = scope.ServiceProvider.GetRequiredService<INotificationInbox>();
                 if (DateTime.UtcNow - cleaned > CleanEvery)
                 {
-                    await notifications.DeleteOldAsync(stoppingToken);
+                    await inbox.DeleteOldAsync(stoppingToken);
                     cleaned = DateTime.UtcNow;
                 }
-                if (mail.Enabled) await SendLetters(notifications, stoppingToken);
+                if (mail.Enabled) await SendLetters(inbox, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -39,14 +39,14 @@ public class NotificationWorker(
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    private async Task SendLetters(INotificationRepository notifications, CancellationToken stoppingToken)
+    private async Task SendLetters(INotificationInbox inbox, CancellationToken stoppingToken)
     {
-        while (await notifications.ClaimLetterAsync(stoppingToken) is { } letter)
+        while (await inbox.ClaimLetterAsync(stoppingToken) is { } letter)
         {
             // From here on without the token: a letter begun is finished, or a restart would lose it.
             var outcome = await mailer.SendAsync(letter);
-            if (outcome == MailOutcome.NotSent) await notifications.ReleaseLetterAsync(letter, CancellationToken.None);
-            else await notifications.LetterSentAsync(letter, CancellationToken.None);
+            if (outcome == MailOutcome.NotSent) await inbox.ReleaseLetterAsync(letter, CancellationToken.None);
+            else await inbox.LetterSentAsync(letter, CancellationToken.None);
             logger.Log(outcome == MailOutcome.Sent ? LogLevel.Information : LogLevel.Warning,
                 "Notifications: a letter of {Count} events, {Outcome}", letter.Items.Count, outcome);
         }

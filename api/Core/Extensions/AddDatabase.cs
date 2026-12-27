@@ -1,3 +1,4 @@
+using Application.Interfaces.Data;
 using Microsoft.EntityFrameworkCore;
 using Persistence.Database;
 
@@ -30,6 +31,8 @@ public static class AddDatabaseExtension
                 options.LogTo(Console.WriteLine, LogLevel.Information);
             }
         });
+
+        services.AddScoped<IUserData>(sp => sp.GetRequiredService<VohniscaDbContext>());
 
         return services;
     }

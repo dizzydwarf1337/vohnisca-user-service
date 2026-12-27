@@ -1,6 +1,7 @@
 using Application.Events;
+using Application.Interfaces.Data;
+using Application.Interfaces.Realtime;
 using Domain.Common;
-using Domain.Interfaces.Users;
 using LanguageExt;
 using LanguageExt.Common;
 using MassTransit;
@@ -10,50 +11,26 @@ using Unit = LanguageExt.Unit;
 
 namespace Application.Commands.User.Friends.DeleteFriend;
 
-public class DeleteFriendCommandHandler : IRequestHandler<DeleteFriendCommand, Either<Error, Unit>>
+public class DeleteFriendCommandHandler(IUserData data, IPublishEndpoint publishEndpoint, IUserNotifier notifier)
+    : IRequestHandler<DeleteFriendCommand, Either<Error, Unit>>
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IPublishEndpoint _publishEndpoint;
-
-    public DeleteFriendCommandHandler(IUserRepository userRepository, IPublishEndpoint publishEndpoint)
+    public async Task<Either<Error, Unit>> Handle(DeleteFriendCommand command, CancellationToken cancellationToken)
     {
-        _userRepository = userRepository;
-        _publishEndpoint = publishEndpoint;
-    }
-
-    public async Task<Either<Error, Unit>> Handle(DeleteFriendCommand request, CancellationToken cancellationToken)
-    {
-        return await GetUser(request.AuthorizeData.UserId, cancellationToken)
-            .BindAsync(u => DeleteFriend(u, request.Id, cancellationToken))
-            .BindAsync(u => Publish(u.Id, request.Id, cancellationToken));
-    }
-
-    private async Task<Either<Error, Domain.Models.Users.User>> GetUser(Guid userId, CancellationToken token)
-    {
-        var user = await _userRepository.GetAllEntities()
-            .Include(x => x.Friends).SingleOrDefaultAsync(x => x.Id == userId, token);
-
-        return user is null
-            ? Refusal.UserNotFound
-            : user;
-    }
-
-    private async Task<Either<Error, Domain.Models.Users.User>> DeleteFriend(Domain.Models.Users.User user,
-        Guid friendId, CancellationToken token)
-    {
-        var friend = await _userRepository.GetAllEntities().Include(x => x.Friends)
-            .SingleOrDefaultAsync(x => x.Id == friendId, token);
-
-        if (friend == null)
+        var userId = command.AuthorizeData.UserId;
+        var two = await data.Users.Include(u => u.Friends).Where(u => u.Id == userId || u.Id == command.Id).ToListAsync(cancellationToken);
+        var user = two.FirstOrDefault(u => u.Id == userId);
+        if (user is null)
+            return Refusal.UserNotFound;
+        var friend = two.FirstOrDefault(u => u.Id == command.Id);
+        if (friend is null)
             return Refusal.FriendNotFound;
 
-        return await user.RemoveFriend(friend)
-            .BindAsync(_ => _userRepository.UpdateAsync(user, token));
-    }
-
-    private async Task<Either<Error, Unit>> Publish(Guid firstUserId, Guid secondUserId, CancellationToken token)
-    {
-        await _publishEndpoint.Publish(new FriendRemovedEvent(firstUserId, secondUserId), token);
-        return Unit.Default;
+        return await user.RemoveFriend(friend).BindAsync(async _ =>
+        {
+            await publishEndpoint.Publish(new FriendRemovedEvent(user.Id, friend.Id), cancellationToken);
+            await data.SaveChangesAsync(cancellationToken);
+            await notifier.FriendsChanged(user.Id, friend.Id);
+            return Prelude.Right<Error, Unit>(Unit.Default);
+        });
     }
 }

@@ -16,9 +16,6 @@ public class NotificationSettings
 
     public List<string> MailOff { get; private set; } = [];
 
-    // The language of the site at the last visit. Null: none yet, the letter is in English.
-    public string? Language { get; set; }
-
     // What a link in a letter knows its person by (UnsubscribeKeys).
     public Guid MailKey { get; private set; } = Guid.NewGuid();
 

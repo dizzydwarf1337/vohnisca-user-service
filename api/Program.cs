@@ -2,6 +2,7 @@ using api.Controllers;
 using api.Core.Configuration.Infrastructure;
 using api.Core.Configuration.Middleware;
 using api.Core.Extensions;
+using api.Realtime;
 using Microsoft.EntityFrameworkCore;
 using Persistence.Database;
 
@@ -13,10 +14,9 @@ builder.Configuration
 
 builder.Services
     .AddDatabase(builder.Configuration, builder.Environment)
-    .AddRepositories()
     .AddApplicationServices(builder.Configuration)
     .AddHttpRpcClients(builder.Configuration)
-    .AddInfrastructure()
+    .AddInfrastructure(builder.Configuration)
     .AddAppServices(builder.Configuration)
     .AddCorsPolicy();
 
@@ -32,11 +32,13 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseRouting();
-app.UseAuthentication();
-app.UseAuthorization(); 
-app.UseJsonRpcWithBaseController<BaseController>();
-
 app.UseCors("CorsPolicy");
-
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapHealthChecks("/health");
+app.MapHub<UserHub>(UserHub.Path);
+// JSON-RPC answers every POST it sees, so it stays off the hub's paths (negotiate is a POST).
+app.UseWhen(context => !context.Request.Path.StartsWithSegments(UserHub.Path),
+    rpc => rpc.UseJsonRpcWithBaseController<BaseController>());
 
 app.Run();

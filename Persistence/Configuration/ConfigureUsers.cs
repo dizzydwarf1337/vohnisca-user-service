@@ -16,10 +16,10 @@ public class ConfigureUsers : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.Email)
             .IsRequired()
-            .HasMaxLength(150);
+            .HasMaxLength(255);
 
         builder.Property(u => u.Bio)
-            .HasMaxLength(500);
+            .HasMaxLength(1000);
         
         builder.ComplexProperty(u => u.UserSettings, us =>
         {
@@ -27,6 +27,8 @@ public class ConfigureUsers : IEntityTypeConfiguration<User>
             us.Property(s => s.ActivatedAt);
             us.Property(s => s.BlockedAt);
             us.Property(s => s.DeletedAt);
+            us.Property(s => s.Locale).HasMaxLength(8);
+            us.Property(s => s.TimeZone).HasMaxLength(64);
         });
 
         builder.HasMany(u => u.Friends)
@@ -40,5 +42,7 @@ public class ConfigureUsers : IEntityTypeConfiguration<User>
         
         builder.HasIndex(u => u.Email).IsUnique();
         builder.HasIndex(u => u.UserName).IsUnique();
+        builder.Property(u => u.CalendarKey).HasMaxLength(64);
+        builder.HasIndex(u => u.CalendarKey).IsUnique();
     } 
 }

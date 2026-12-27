@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Application.Core.Notifications;
-using Domain.Interfaces.Notifications;
+using Application.Core.Users;
+using Application.Interfaces.Notifications;
+using Application.Interfaces.Realtime;
 using Domain.Models.Notifications;
 using MassTransit;
 using Serilog;
@@ -8,7 +10,8 @@ using Serilog;
 namespace Application.Consumers.Notifications.NotificationRequested;
 
 // Not through MediatR: ExceptionBehavior turns a failure into an answer, and here it has to reach the bus, which delivers the message again.
-public class NotificationRequestedConsumer(INotificationRepository notifications, NotificationMail mail) : IConsumer<NotificationRequestedEvent>
+public class NotificationRequestedConsumer(INotificationInbox inbox, NotificationMail mail, IUserNotifier notifier)
+    : IConsumer<NotificationRequestedEvent>
 {
     public async Task Consume(ConsumeContext<NotificationRequestedEvent> context)
     {
@@ -23,8 +26,11 @@ public class NotificationRequestedConsumer(INotificationRepository notifications
 
         // Each on their own: delivered again after a failure halfway, the message is new only to the rest.
         foreach (var userId in message.Recipients.Distinct())
-            if (!await notifications.ReceiveAsync(userId, request, context.CancellationToken))
-                Log.Warning("[MassTransit] A recipient of a notification {Code} has no profile", code);
+        {
+            var receipt = await inbox.ReceiveAsync(userId, request, context.CancellationToken);
+            if (receipt.Shown is { } shown) await notifier.Notified(userId, shown.ToItem(shown.Actor));
+            if (!receipt.HasProfile) Log.Warning("[MassTransit] A recipient of a notification {Code} has no profile", code);
+        }
     }
 
     // A path of the site only: "//host" and "/\host" lead a browser away from it.
