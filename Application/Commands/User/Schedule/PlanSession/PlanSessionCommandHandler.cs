@@ -19,8 +19,8 @@ public class PlanSessionCommandHandler(IUserData data, CampaignBook book, Herald
         var now = time.GetUtcNow().UtcDateTime;
         if (await book.PartyFor(command.AuthorizeData, command.CampaignId, cancellationToken) is not { } party)
             return Refusal.CampaignNotFound;
-        if (!party.CanPlan(userId))
-            return Refusal.PlannersOnly;
+        if (!party.May(userId, ScheduleRights.Plan))
+            return Refusal.Denied(ScheduleRights.Plan);
         var startsAt = command.StartsAt.UtcDateTime;
         if (startsAt <= now)
             return Refusal.StartsInPast;

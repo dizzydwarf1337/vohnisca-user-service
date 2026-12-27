@@ -82,6 +82,12 @@
     "en": "Notification not found",
     "args": []
   },
+  "permission.denied": {
+    "en": "You may not do this in the campaign: {anyOf} is needed",
+    "args": [
+      "anyOf"
+    ]
+  },
   "schedule.busy-time-not-found": {
     "en": "The busy time is not found",
     "args": []
@@ -100,10 +106,6 @@
   },
   "schedule.nudged-recently": {
     "en": "They were reminded not long ago",
-    "args": []
-  },
-  "schedule.planners-only": {
-    "en": "Only the game master plans the campaign's sessions",
     "args": []
   },
   "schedule.poll-closed": {

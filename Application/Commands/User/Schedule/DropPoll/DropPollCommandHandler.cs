@@ -18,8 +18,8 @@ public class DropPollCommandHandler(IUserData data, Herald herald, TimeProvider 
         var userId = command.AuthorizeData.UserId;
         if (await data.PollOf(command.Id, userId, cancellationToken) is not { } poll)
             return Refusal.PollNotFound;
-        if (poll.StartedBy != userId && !poll.Party.CanPlan(userId))
-            return Refusal.PlannersOnly;
+        if (poll.StartedBy != userId && !poll.Party.May(userId, ScheduleRights.Polls))
+            return Refusal.Denied(ScheduleRights.Polls);
         if (poll.State != PollState.Open)
             return Refusal.PollClosed;
 

@@ -40,7 +40,9 @@
 - **Расписание** (`Domain/Models/Schedule`, `Application/Core/Schedule`, методы — `ScheduleController`):
   - `Party` — копия состава кампании. Её приносит `campaign-member-changed` (новая версия заменяет старую целиком); название,
     старые и удалённые кампании `CampaignBook` раз в 5 минут сверяет с campaign-service (`RpcServices__CampaignService`; пусто или
-    сервис молчит — живём на событиях). Планируют мастер и со-мастер с правом `session.lead`, отвечают и предлагают время все.
+    сервис молчит — живём на событиях). Мастер может всё, со-мастер — по своим правам
+    `schedule.plan`, `schedule.cancel`, `schedule.polls`, `schedule.remind` (`ScheduleRights`, раздаёт создатель кампании); отвечают
+    и предлагают время все.
   - Повторяющаяся сессия (`SessionSeries`) пишет свои даты обычными `PlannedSession` на 90 дней вперёд, по местному времени мастера.
     Флаг `Following` — «эта и следующие». При переносе ответы сбрасываются, при правке места и текста — нет.
   - Люди узнают обо всём через `Herald`: `Say` кладёт уведомление и письмо (`schedule-letter`, читает mail-service) в то, что

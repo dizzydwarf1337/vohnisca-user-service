@@ -15,7 +15,7 @@ public record SeriesView(Guid Id, RepeatKind Repeat, int Every, DayOfWeek[] Days
 public record SessionView(
     Guid Id, Guid CampaignId, string Campaign, string Title, string Notes, string Place,
     DateTime StartsAt, int Minutes, string TimeZone, int? MinPlayers, int? AnswerHours, DateTime? AnswerBy,
-    SessionState State, string? CancelReason, SeriesView? Series, Guid PlannedBy, bool CanPlan,
+    SessionState State, string? CancelReason, SeriesView? Series, Guid PlannedBy, bool CanPlan, bool CanCancel, bool CanRemind,
     AnswerKind? MyAnswer, string? MyComment, AnswerView[] Answers, DateTime? NudgedAt);
 
 public record VoteView(Guid UserId, VoteKind Vote);
@@ -39,7 +39,8 @@ public static class Views
                 s.StartsAt, s.Terms.Minutes, s.TimeZone, s.Terms.MinPlayers, s.Terms.AnswerHours, s.AnswerBy,
                 s.State, s.CancelReason,
                 s.Series is { } r ? new SeriesView(r.Id, r.Repeat, r.Every, r.Weekdays.ToArray(), r.Until, r.Count, r.Stopped) : null,
-                s.PlannedBy, s.Party.CanPlan(userId), mine?.Kind, mine?.Comment,
+                s.PlannedBy, s.Party.May(userId, ScheduleRights.Plan), s.Party.May(userId, ScheduleRights.Cancel), s.Party.May(userId, ScheduleRights.Remind),
+                mine?.Kind, mine?.Comment,
                 People(s.Party, people).Select(p => s.Answers.FirstOrDefault(a => a.UserId == p.Id) is { } said
                     ? new AnswerView(p, said.Kind, said.Comment, said.AnsweredAt)
                     : new AnswerView(p, null, null, null)).ToArray(),
@@ -52,7 +53,7 @@ public static class Views
         var people = await data.PeopleOf(polls.SelectMany(p => p.Party.Members).Select(m => m.UserId), ct);
         return polls.Select(p => new PollView(p.Id, p.CampaignId, p.Party.Title, p.Title, p.Notes, p.Minutes, p.TimeZone,
             p.CreatedAt, p.ClosesAt, p.TakesVotes(now), p.State, p.SessionId, p.StartedBy,
-            p.Party.CanPlan(userId), p.Party.CanPlan(userId) || p.StartedBy == userId,
+            p.Party.May(userId, ScheduleRights.Polls), p.Party.May(userId, ScheduleRights.Polls) || p.StartedBy == userId,
             People(p.Party, people).ToArray(),
             p.Options.OrderBy(o => o.StartsAt).Select(o => new OptionView(o.Id, o.StartsAt,
                 o.Votes.Where(v => p.Party.Member(v.UserId) is not null).Select(v => new VoteView(v.UserId, v.Kind)).ToArray())).ToArray())).ToArray();

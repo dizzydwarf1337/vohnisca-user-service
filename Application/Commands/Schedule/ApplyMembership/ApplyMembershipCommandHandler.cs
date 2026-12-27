@@ -13,8 +13,6 @@ namespace Application.Commands.Schedule.ApplyMembership;
 
 public class ApplyMembershipCommandHandler(IUserData data, IUserNotifier notifier, TimeProvider time) : IRequestHandler<ApplyMembershipCommand, Either<Error, Unit>>
 {
-    private const string LeadsSessions = "session.lead";
-
     public async Task<Either<Error, Unit>> Handle(ApplyMembershipCommand command, CancellationToken cancellationToken)
     {
         var (campaignId, version, members) = command.Membership;
@@ -49,7 +47,12 @@ public class ApplyMembershipCommandHandler(IUserData data, IUserNotifier notifie
                 party.Members.Add(known = new PartyMember { CampaignId = party.CampaignId, UserId = member.UserId });
             known.Role = RoleOf(member.Role);
             known.IsPlayer = member.IsPlayer;
-            known.CanPlan = known.Role == MemberRole.Master || (known.Role == MemberRole.CoMaster && member.Permissions?.Contains(LeadsSessions) == true);
+            known.Rights = known.Role switch
+            {
+                MemberRole.Master => ScheduleRights.All,
+                MemberRole.CoMaster => ScheduleRightsExtensions.Of(member.Permissions ?? []),
+                _ => ScheduleRights.None,
+            };
         }
         if (gone.Count == 0) return;
 

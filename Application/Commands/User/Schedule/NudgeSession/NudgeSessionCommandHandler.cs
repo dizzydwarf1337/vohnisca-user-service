@@ -20,8 +20,8 @@ public class NudgeSessionCommandHandler(IUserData data, Herald herald, TimeProvi
         var now = time.GetUtcNow().UtcDateTime;
         if (await data.SessionOf(command.Id, userId, cancellationToken) is not { } session)
             return Refusal.SessionNotFound;
-        if (!session.Party.CanPlan(userId))
-            return Refusal.PlannersOnly;
+        if (!session.Party.May(userId, ScheduleRights.Remind))
+            return Refusal.Denied(ScheduleRights.Remind);
         if (session.State == SessionState.Cancelled)
             return Refusal.SessionCancelled;
         if (session.StartsAt <= now)

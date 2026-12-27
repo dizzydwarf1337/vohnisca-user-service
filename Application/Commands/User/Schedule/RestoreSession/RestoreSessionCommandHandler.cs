@@ -19,8 +19,8 @@ public class RestoreSessionCommandHandler(IUserData data, Herald herald, TimePro
         var now = time.GetUtcNow().UtcDateTime;
         if (await data.SessionOf(command.Id, userId, cancellationToken) is not { } session)
             return Refusal.SessionNotFound;
-        if (!session.Party.CanPlan(userId))
-            return Refusal.PlannersOnly;
+        if (!session.Party.May(userId, ScheduleRights.Cancel))
+            return Refusal.Denied(ScheduleRights.Cancel);
         if (session.State == SessionState.Planned)
             return Unit.Default;
         if (session.StartsAt <= now)

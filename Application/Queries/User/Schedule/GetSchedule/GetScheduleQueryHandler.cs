@@ -32,7 +32,7 @@ public class GetScheduleQueryHandler(IUserData data, CampaignBook book, TimeProv
 
         return new GetScheduleQuery.Result(
             parties.OrderBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(p => new GetScheduleQuery.Campaign(p.CampaignId, p.Title, p.CanPlan(userId), Views.People(p, people).ToArray())).ToArray(),
+                .Select(p => new GetScheduleQuery.Campaign(p.CampaignId, p.Title, p.May(userId, ScheduleRights.Plan), Views.People(p, people).ToArray())).ToArray(),
             await data.ViewsOf(sessions, userId, cancellationToken),
             await data.ViewsOf(polls, userId, now, cancellationToken),
             busy);

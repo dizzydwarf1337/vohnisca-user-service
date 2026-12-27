@@ -36,7 +36,7 @@ public class AnswerSessionCommandHandler(IUserData data, Herald herald, TimeProv
                 .Where(n => n.SubjectId == session.Id && n.ActorId == userId && !n.IsRead && n.Kind == NotificationKind.SessionAnswered).ToListAsync(cancellationToken));
             data.Notifications.RemoveRange(await data.Notifications
                 .Where(n => n.SubjectId == session.Id && n.UserId == userId && !n.IsRead && n.Kind == NotificationKind.SessionUnanswered).ToListAsync(cancellationToken));
-            if (command.Answer is { } answer && session.Party.CanPlan(session.PlannedBy))
+            if (command.Answer is { } answer && session.Party.Schedules(session.PlannedBy))
                 await herald.Say([session.PlannedBy], session, session.Party, new Herald.Word(NotificationKind.SessionAnswered)
                 {
                     By = await data.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken), Answer = answer, Reason = command.Comment?.Trim() is { Length: > 0 } said ? said : null,

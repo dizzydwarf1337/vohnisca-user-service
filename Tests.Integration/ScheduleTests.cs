@@ -28,6 +28,9 @@ using Application.Queries.User.Schedule.GetUpcomingSessions;
 using Application.Queries.User.Settings.GetSettings;
 using Domain.Models.Notifications.Enums;
 using Domain.Models.Schedule;
+using LanguageExt;
+using LanguageExt.Common;
+using MediatR;
 using Domain.Models.Schedule.Enums;
 using Microsoft.EntityFrameworkCore;
 using Tests.Integration.Infra;
@@ -104,7 +107,7 @@ public class ScheduleTests : IAsyncLifetime
     public async Task OnlyWhoRunsTheGamePlans_AndAStrangerSeesNothing()
     {
         var stranger = await _world.User("Zefir");
-        Assert.Equal("schedule.planners-only", await _world.No(_lira, Plan()));
+        Assert.Equal("permission.denied", await _world.No(_lira, Plan()));
         Assert.Equal("campaign.not-found", await _world.No(stranger, Plan()));
         Assert.Equal("schedule.in-past", await _world.No(_gm, Plan(Now.AddMinutes(-1))));
         Assert.Equal("validation.failed", await _world.No(_gm, new PlanSessionCommand { CampaignId = _campaign, StartsAt = Friday, TimeZone = "Mars/Olympus", Minutes = 60 }));
@@ -113,17 +116,42 @@ public class ScheduleTests : IAsyncLifetime
         Assert.Equal("schedule.session-not-found", await _world.No(stranger, new GetPlannedSessionQuery { Id = id }));
         Assert.Equal("schedule.session-not-found", await _world.No(stranger, new AnswerSessionCommand { Id = id, Answer = AnswerKind.Going }));
         foreach (var refused in new[] { await _world.No(_lira, new CancelSessionCommand { Id = id }), await _world.No(_lira, Change(await Session(id))), await _world.No(_lira, new NudgeSessionCommand { Id = id }) })
-            Assert.Equal("schedule.planners-only", refused);
+            Assert.Equal("permission.denied", refused);
         Assert.Empty((await Schedule(stranger)).Sessions);
     }
 
     [Fact]
-    public async Task ACoMaster_PlansIfTheyMayLeadSessions()
+    public async Task ACoMaster_DoesWithTheScheduleWhatTheyWereGiven()
     {
-        var (zefir, taisa) = (await _world.User("Zefir"), await _world.User("Taisa"));
-        _world.Campaigns[_campaign].Members.AddRange([new(zefir, "co_master", Permissions: ["session.lead"]), new(taisa, "co_master", Permissions: ["npcs.read"])]);
-        await _world.Ok(zefir, Plan());
-        Assert.Equal("schedule.planners-only", await _world.No(taisa, Plan()));
+        var (plans, cancels, polls, reminds, leads) = (await Co("Zefir", "schedule.plan"), await Co("Taisa", "schedule.cancel"),
+            await Co("Grom", "schedule.polls"), await Co("Lunara", "schedule.remind"), await Co("Eldwin", "session.lead"));
+
+        var id = await _world.Ok(plans, Plan());
+        await Only(plans, Change(await Session(id), place: "Стол"));
+        await Only(reminds, new NudgeSessionCommand { Id = id });
+        await Only(cancels, new CancelSessionCommand { Id = id });
+        await Only(cancels, new RestoreSessionCommand { Id = id });
+        var poll = await _world.Ok(_lira, new StartPollCommand { CampaignId = _campaign, Minutes = 60, TimeZone = "UTC", Times = [Friday, Friday.AddDays(1)] });
+        await Only(polls, new SettlePollCommand { Id = poll, OptionId = (await _world.Ok(_lira, new GetSessionPollQuery { Id = poll })).Options[0].Id });
+
+        var seen = await Session(id, cancels);
+        Assert.Equal((false, true, false), (seen.CanPlan, seen.CanCancel, seen.CanRemind));
+        Assert.False(Assert.Single((await Schedule(cancels)).Campaigns).CanPlan);
+
+        async Task<Guid> Co(string name, string right)
+        {
+            var user = await _world.User(name);
+            _world.Campaigns[_campaign].Members.Add(new(user, "co_master", Permissions: [right]));
+            return user;
+        }
+
+        // Everyone but the one given the right is refused.
+        async Task Only<T>(Guid who, IRequest<Either<Error, T>> command)
+        {
+            foreach (var other in new[] { plans, cancels, polls, reminds, leads }.Where(u => u != who))
+                Assert.Equal("permission.denied", await _world.No(other, command));
+            await _world.Ok(who, command);
+        }
     }
 
     [Fact]
@@ -309,7 +337,7 @@ public class ScheduleTests : IAsyncLifetime
         await _world.RunJobs();
         Assert.Single(await Notices(_gm, NotificationKind.PollEnded));
         Assert.Equal("schedule.poll-closed", await _world.No(_borin, new VotePollCommand { Id = id, Votes = [] }));
-        Assert.Equal("schedule.planners-only", await _world.No(_lira, new SettlePollCommand { Id = id, OptionId = poll.Options[1].Id }));
+        Assert.Equal("permission.denied", await _world.No(_lira, new SettlePollCommand { Id = id, OptionId = poll.Options[1].Id }));
 
         var session = await Session(await _world.Ok(_gm, new SettlePollCommand { Id = id, OptionId = poll.Options[1].Id, Place = "Стол" }));
         Assert.Equal((times[1], "Когда?", "Стол", 180), (session.StartsAt, session.Title, session.Place, session.Minutes));
@@ -319,7 +347,7 @@ public class ScheduleTests : IAsyncLifetime
         Assert.Equal("schedule.poll-closed", await _world.No(_gm, new SettlePollCommand { Id = id, OptionId = poll.Options[0].Id }));
 
         var other = await _world.Ok(_borin, new StartPollCommand { CampaignId = _campaign, Minutes = 60, TimeZone = "UTC", Times = [Friday.AddDays(9)] });
-        Assert.Equal("schedule.planners-only", await _world.No(_lira, new DropPollCommand { Id = other }));
+        Assert.Equal("permission.denied", await _world.No(_lira, new DropPollCommand { Id = other }));
         await _world.Ok(_borin, new DropPollCommand { Id = other });
         Assert.Empty((await Schedule(_gm)).Polls);
         Assert.Equal("schedule.poll-closes-wrong", await _world.No(_lira, start));

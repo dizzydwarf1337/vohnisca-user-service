@@ -16,7 +16,7 @@ public sealed class PollEndsJob(IUserData data, Herald herald) : IJobHandler
     {
         var poll = await data.SessionPolls.Include(p => p.Party.Members).Include(p => p.Options).FirstOrDefaultAsync(p => p.Id == job.SubjectId, ct);
         if (poll is null || poll.State != PollState.Open) return;
-        await herald.Say(poll.Party.Members.Where(m => m.CanPlan).Select(m => m.UserId).ToList(), poll, poll.Party, new Herald.Word(NotificationKind.PollEnded), ct);
+        await herald.Say(poll.Party.Members.Where(m => m.Rights.HasFlag(ScheduleRights.Polls)).Select(m => m.UserId).ToList(), poll, poll.Party, new Herald.Word(NotificationKind.PollEnded), ct);
         herald.Touch(poll.Party.Members.Select(m => m.UserId));
     }
 }
