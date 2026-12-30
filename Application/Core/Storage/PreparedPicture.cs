@@ -13,7 +13,7 @@ internal static class PreparedPicture
         var prefix = baseUrl.TrimEnd('/') + "/";
         return url.StartsWith(prefix, StringComparison.Ordinal) &&
             System.Text.RegularExpressions.Regex.IsMatch(url[prefix.Length..],
-                @"\A(?:[a-zA-Z0-9_-]+/)*images/(?:[a-z0-9_-]+/)?[a-z0-9_-]+\.jpg\z");
+                @"\A(?:[a-zA-Z0-9_-]+/)*images/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(?:jpg|png)\z");
     }
 
     internal static bool Valid(byte[] bytes, string? mime)
