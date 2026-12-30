@@ -444,6 +444,17 @@ public class ScheduleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ACampaignDeletedBeforeItsTitleWasKnown_IsDroppedOnce_ByAllWhoLookAtTheSameTime()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            await _world.Ok(null, new ApplyMembershipCommand { Membership = new(Guid.NewGuid(), 1, [new(_gm, "master")]) });
+            foreach (var seen in await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Schedule(_gm))))
+                Assert.Equal(["Корона"], seen.Campaigns.Select(c => c.Title));
+        }
+    }
+
+    [Fact]
     public async Task WhoDeletesTheAccount_LeavesTheSchedule()
     {
         var id = await _world.Ok(_gm, Plan());

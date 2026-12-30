@@ -73,11 +73,23 @@ public sealed class CampaignBook(IUserData data, ICampaigns campaigns, IServiceS
         foreach (var party in known.Values.Where(p => mine.All(c => c.Id != p.CampaignId)))
             // A game master doesn't leave a campaign, so it is deleted; its sessions go with it.
             if (party.Member(user.UserId)!.Role == MemberRole.Master)
-            {
-                await data.DropParty(party.CampaignId, ct);
-                await data.SaveChangesAsync(ct);
-            }
+                await Drop(party.CampaignId, ct);
             else
                 await data.PartyMembers.Where(m => m.CampaignId == party.CampaignId && m.UserId == user.UserId).ExecuteDeleteAsync(ct);
+    }
+
+    // On its own: the schedule is read several times at once, and whoever comes second finds it dropped already.
+    private async Task Drop(Guid campaignId, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var own = scope.ServiceProvider.GetRequiredService<IUserData>();
+        await own.DropParty(campaignId, ct);
+        try
+        {
+            await own.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+        }
     }
 }
