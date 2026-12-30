@@ -75,6 +75,22 @@ public class ProfileTests : IAsyncLifetime
         Assert.Equal(("lira", 1000), ((await _world.Ok(lira, new GetMeQuery())).UserName, (await _world.Ok(lira, new GetMeQuery())).Bio.Length));
     }
 
+    [Theory]
+    [InlineData("images/human_e_male/barbarian_human_e_male_good.jpg", true)]
+    [InlineData("images/items/magic_items/cloak_of_elvenkind.jpg", true)]
+    [InlineData("images/scenes/forest/ancient_grove.png", true)]
+    [InlineData("avatars/someone.jpg", false)]
+    public async Task APictureOfTheLibrary_BecomesTheirs_WhateverItsFolder(string key, bool taken)
+    {
+        const string bucket = "https://media.example.test/";
+        Environment.SetEnvironmentVariable("R2_PUBLIC_BASE_URL", bucket);
+        var lira = await _world.User("Lira");
+        var command = new UpdateUserDataCommand { UserData = new() { UserName = "Lira", LibraryImageUrl = bucket + key } };
+        if (taken) await _world.Ok(lira, command);
+        else await _world.No(lira, command);
+        Assert.Equal(taken, (await _world.Ok(lira, new GetMeQuery())).ProfilePicturePath == bucket + key);
+    }
+
     [Fact]
     public async Task TheSettings_ChangeOneByOne()
     {
