@@ -31,21 +31,20 @@ public sealed class CampaignChecks
 // deleted, those older than this service) is read from the campaign service now and then, when their member looks.
 public sealed class CampaignBook(IUserData data, ICampaigns campaigns, IServiceScopeFactory scopes, CampaignChecks checks, TimeProvider time)
 {
-    // The campaign for its member; one not known yet is asked for at once.
+    // The campaign for its member; one not known yet, or by its members alone, is asked for at once.
     public async Task<Party?> PartyFor(AuthorizeData user, Guid campaignId, CancellationToken ct)
     {
-        var party = await Read();
-        if (party is not null) return party;
-        await Refresh(user, ct, now: true);
-        return await Read();
-
-        Task<Party?> Read() => data.Parties.Include(p => p.Members)
-            .FirstOrDefaultAsync(p => p.CampaignId == campaignId && p.Members.Any(m => m.UserId == user.UserId), ct);
+        var theirs = data.Parties.Include(p => p.Members)
+            .Where(p => p.CampaignId == campaignId && p.Members.Any(m => m.UserId == user.UserId));
+        if (!await theirs.AnyAsync(p => p.Title != string.Empty, ct)) await Refresh(user, ct, now: true);
+        return await theirs.FirstOrDefaultAsync(ct);
     }
 
     public async Task Refresh(AuthorizeData user, CancellationToken ct, bool now = false)
     {
-        if (now) checks.Again(user.UserId);
+        // The event of a campaign just created comes without its title.
+        if (now || await data.Parties.AnyAsync(p => p.Title == string.Empty && p.Members.Any(m => m.UserId == user.UserId), ct))
+            checks.Again(user.UserId);
         if (!checks.Due(user.UserId, time.GetUtcNow().UtcDateTime)) return;
 
         // Read before the campaign service is asked: one joined in between is not taken for one left.

@@ -425,6 +425,12 @@ public class ScheduleTests : IAsyncLifetime
         Pass(CampaignChecks.Every);
         Assert.Equal("Корона теней", Assert.Single((await Schedule(_lira)).Sessions).Campaign);
 
+        // One created since is known by its event at once, but not its title.
+        var tower = Campaign("Башня", (_gm, "master"), (_lira, "player"));
+        await _world.Ok(null, new ApplyMembershipCommand { Membership = new(tower, 1, _world.Campaigns[tower].Members) });
+        Assert.Equal(["Башня", "Корона теней"], (await Schedule(_lira)).Campaigns.Select(c => c.Title));
+        _world.Campaigns.Remove(tower, out _);
+
         // Silent, it is no word that the campaigns are gone.
         Pass(CampaignChecks.Every);
         _world.CampaignsAway = true;
