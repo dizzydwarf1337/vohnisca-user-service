@@ -38,6 +38,10 @@ public static class Refusal
     // Not told apart from a block: the one blocked isn't told of it.
     public static readonly Error RequestsClosed = DomainError.Of("friend-request.closed", "This user does not take friend requests", 403);
 
+    public static readonly Error WrongVote = DomainError.Of("community.wrong-vote", "A vote is 1, -1 or 0", 422);
+    public static readonly Error OwnNotRated = DomainError.Of("community.own-not-rated", "You cannot rate yourself", 409);
+    public static readonly Error NotPlayedTogether = DomainError.Of("community.not-played-together", "Only those who have played a session together rate each other", 403);
+
     public static readonly Error ChatNotFound = DomainError.Of("chat.not-found", "Chat not found", 404);
     public static readonly Error MessageNotFound = DomainError.Of("chat.message-not-found", "Message not found", 404);
     public static readonly Error MessagesToFriendsOnly = DomainError.Of("chat.friends-only", "You can only message your friends", 403);

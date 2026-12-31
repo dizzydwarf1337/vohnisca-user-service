@@ -32,7 +32,8 @@
   контейнера миграции прогоняются автоматически (`db.Database.Migrate()`).
 - Request-иерархия `PublicRequest`/`UserRequest`/`AdminRequest` от `AuthorizedRequest`; behaviors:
   Validation → UserAuthorization/AdminAuthorization → Exception.
-- Методы: профиль (`GetMe`, `GetUser`, `GetUserStats`, `SearchUsers`, `UpdateUserData`, `DeleteProfilePicture`), настройки
+- Методы: профиль (`GetMe`, `GetUser`, `GetUserStats`, `SearchUsers`, `GetPeople`, `UpdateUserData`,
+  `DeleteProfilePicture`), оценка человека (`RateUser`), настройки
   (`GetSettings`, `UpdateSettings`), чёрный список (`BlockUser`, `UnblockUser`, `GetBlockedUsers`), заявки (`Send/Accept/Reject/
   Cancel/DeleteFriendRequest`, `ReceivedFriendRequests`, `SentFriendRequests`), друзья (`GetFriends`, `DeleteFriend`), уведомления
   (`GetNotifications`, `MarkNotificationAsRead`, `MarkAllNotificationsAsRead`; по видам новостей кампании - `GetNotificationSettings`,
@@ -66,10 +67,16 @@
 - **В журналы не попадают почта и id людей из запросов:** значения параметров EF выключены, `EnableSensitiveDataLogging` не возвращать.
 - Данные — `IUserData` (EF без репозиториев). Кто кого видит и кому кто: `Application/Core/Users/Relations.cs`; в сети ли и
   за каким столом: `Presence.cs` там же. Скрытое настройками решается здесь, а не на фронте: спрятанного в ответе нет.
+- **Оценки людей** (`UserVotes`, `Application/Core/Users/Ratings.cs`): мастера оценивают те, кто играл в его сессии, игрока - мастера,
+  которые её вели; это решает `PlayedSessions` (`MayRate`). Голос один на роль (+1/-1), 0 его снимает. `ratings` в `GetUser` и `GetMe`:
+  у закрытого профиля роль - `null`, если смотрящий не может её оценить. Оценить может тот, кто видит профиль: кого заблокировали - нет,
+  кто заблокировал - да. `GetPeople` (до 200 id) - имена и картинки для списков gateway, удалённых в ответе нет.
 - **Хаб** (`api/Realtime`): `Notified`, `MessageReceived`, `MessageDeleted`, `ChatRead`, `FriendsChanged`, `ScheduleChanged`. Подключения хранятся в
   памяти процесса: второй экземпляр сервиса потребует общего backplane.
 - **События**: слушаем `user-created`, `user-email-changed`, `user-deleted` (auth), `session-played`, `table-live` (session),
-  `campaign-member-changed`, `notification.requested` (campaign).
+  `campaign-member-changed`, `notification.requested` (campaign). Шлём `friend-added`, `friend-removed`, `user-profile-data-changed`
+  (мастерская, character), `schedule-letter` (почта): у записи события обязательны и `EntityName`, и `MessageUrn`, те же, что у
+  получателя, - чужое имя типа MassTransit пропускает молча (`EventContractTests`).
   При старте с пустой историей спрашиваем её у session service (`session-results-requested`). Публикация идёт через outbox
   MassTransit: в обработчике публиковать **до** `SaveChangesAsync`, иначе событие не уйдёт.
 - Удалённый пользователь остаётся строкой `deleted-…` без личных данных: его сообщения у собеседников не пропадают.

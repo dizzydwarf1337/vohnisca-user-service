@@ -1,4 +1,5 @@
 using Application.Core.Mediatr.Requests;
+using Application.Core.Users;
 
 namespace Application.Queries.User.Me;
 
@@ -18,6 +19,7 @@ public class GetMeQuery : UserRequest<GetMeQuery.Result>
         int Friends,
         int PendingRequests,
         int UnreadNotifications,
-        int UnreadMessages
+        int UnreadMessages,
+        UserRatings Ratings
     );
 }
