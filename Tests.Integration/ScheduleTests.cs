@@ -1,3 +1,4 @@
+using Application.Commands.Play.RecordPlayedSession;
 using Application.Commands.Schedule.ApplyMembership;
 using Application.Commands.User.Schedule.AddBusyTime;
 using Application.Commands.User.Schedule.AnswerSession;
@@ -5,10 +6,12 @@ using Application.Commands.User.Schedule.CancelSession;
 using Application.Commands.User.Schedule.ChangeSession;
 using Application.Commands.User.Schedule.DeleteBusyTime;
 using Application.Commands.User.Schedule.DropPoll;
+using Application.Commands.User.Schedule.LinkGameSession;
 using Application.Commands.User.Schedule.NudgeSession;
 using Application.Commands.User.Schedule.PlanSession;
 using Application.Commands.User.Schedule.RenewCalendarKey;
 using Application.Commands.User.Schedule.RestoreSession;
+using Application.Commands.User.Schedule.SetSessionPlan;
 using Application.Commands.User.Schedule.SettlePoll;
 using Application.Commands.User.Schedule.StartPoll;
 using Application.Commands.User.Schedule.VotePoll;
@@ -64,8 +67,8 @@ public class ScheduleTests : IAsyncLifetime
     // Friday at 18:00 UTC, four days ahead of the world's Monday noon.
     private DateTime Friday => new(2027, 1, 8, 18, 0, 0, DateTimeKind.Utc);
 
-    private PlanSessionCommand Plan(DateTime? at = null, PlanSessionCommand.RepeatRule? repeat = null, Guid? campaign = null, int? min = null, int? answerHours = null)
-        => new() { CampaignId = campaign ?? _campaign, Title = "Паром", Place = "https://call.example/1", StartsAt = at ?? Friday, TimeZone = "Europe/Warsaw", Minutes = 240, Repeat = repeat, MinPlayers = min, AnswerHours = answerHours };
+    private PlanSessionCommand Plan(DateTime? at = null, PlanSessionCommand.RepeatRule? repeat = null, Guid? campaign = null, int? min = null, int? answerHours = null, Guid? plan = null)
+        => new() { CampaignId = campaign ?? _campaign, Title = "Паром", Place = "https://call.example/1", StartsAt = at ?? Friday, TimeZone = "Europe/Warsaw", Minutes = 240, Repeat = repeat, MinPlayers = min, AnswerHours = answerHours, PlanId = plan };
 
     private static ChangeSessionCommand Change(SessionView s, DateTime? at = null, string? place = null, bool following = false)
         => new() { Id = s.Id, Title = s.Title, Notes = s.Notes, Place = place ?? s.Place, StartsAt = at ?? s.StartsAt, TimeZone = s.TimeZone, Minutes = s.Minutes, MinPlayers = s.MinPlayers, AnswerHours = s.AnswerHours, Following = following };
@@ -498,5 +501,194 @@ public class ScheduleTests : IAsyncLifetime
         Assert.Equal("validation.failed", await _world.No(_lira, new UpdateSettingsCommand { Locale = "xx" }));
         await _world.Ok(_lira, new UpdateSettingsCommand { ReminderLeads = [] });
         Assert.Empty((await _world.Ok(_lira, new GetSettingsQuery())).ReminderLeads);
+    }
+
+    // ---- The plan of a session and the table that plays it ----
+
+    private Task Link(Guid? plan, Guid table, Guid? user = null)
+        => _world.Ok(user ?? _gm, new LinkGameSessionCommand { CampaignId = _campaign, PlanId = plan, GameSessionId = table });
+    private Task<Guid?> TableOf(Guid session) => _world.Data(d => d.PlannedSessions.Where(s => s.Id == session).Select(s => s.GameSessionId).SingleAsync());
+    // As session-played brings it: who sat there doesn't matter here.
+    private Task Played(Guid table) => _world.Ok(null, new RecordPlayedSessionCommand { SessionId = table, Seats = [] });
+
+    [Fact]
+    public async Task ThePlan_IsSeenByWhoRunsTheGame_AndIsChangedWithoutAWord()
+    {
+        var (plan, other) = (Guid.NewGuid(), Guid.NewGuid());
+        var co = await _world.User("Taisa");
+        _world.Campaigns[_campaign].Members.Add(new(co, "co_master", Permissions: ["schedule.cancel"]));
+        var id = await _world.Ok(_gm, Plan(plan: plan));
+
+        Assert.Equal(plan, (await Session(id)).PlanId);
+        Assert.Equal(plan, (await Session(id, co)).PlanId);
+        Assert.Null((await Session(id, _lira)).PlanId);
+        Assert.Null(Assert.Single((await Schedule(_lira)).Sessions).PlanId);
+        Assert.Null(Assert.Single(await _world.Ok(_lira, new GetUpcomingSessionsQuery())).PlanId);
+
+        var (notices, published) = (await _world.Data(d => d.Notifications.CountAsync()), _world.Published.Count);
+        _world.Told.Clear();
+        await _world.Ok(_gm, new SetSessionPlanCommand { Id = id, PlanId = other });
+        Assert.Equal(other, (await Session(id)).PlanId);
+        Assert.Equal((notices, published), (await _world.Data(d => d.Notifications.CountAsync()), _world.Published.Count));
+        // Only those who see the plan read the schedule again.
+        Assert.Equal([(_gm, "schedule"), (co, "schedule")], _world.Told.OrderBy(t => t.User == co));
+
+        Assert.Equal("permission.denied", await _world.No(co, new SetSessionPlanCommand { Id = id, PlanId = plan }));
+        Assert.Equal("permission.denied", await _world.No(_lira, new SetSessionPlanCommand { Id = id, PlanId = plan }));
+        await _world.Ok(_gm, new SetSessionPlanCommand { Id = id });
+        Assert.Null((await Session(id)).PlanId);
+    }
+
+    [Fact]
+    public async Task ASeries_TakesThePlan_OnItsFirstDateOnly()
+    {
+        var plan = Guid.NewGuid();
+        await _world.Ok(_gm, Plan(repeat: new(RepeatKind.Weekly, Count: 3), plan: plan));
+        Assert.Equal([plan, null, null], (await Schedule(_gm)).Sessions.OrderBy(s => s.StartsAt).Select(s => s.PlanId));
+    }
+
+    [Fact]
+    public async Task TheTable_PlaysTheEarliestSessionOfItsPlan_ThatIsNotOver_AndMarksItPlayed()
+    {
+        var plan = Guid.NewGuid();
+        var over = await _world.Ok(_gm, Plan(Now.AddHours(1), plan: plan));
+        var later = await _world.Ok(_gm, Plan(Friday.AddDays(7), plan: plan));
+        // Planned after, sooner all the same.
+        var first = await _world.Ok(_gm, Plan(Friday, plan: plan));
+        var unplanned = await _world.Ok(_gm, Plan(Friday.AddDays(-1)));
+        Pass(TimeSpan.FromHours(6));
+
+        var table = Guid.NewGuid();
+        await Link(plan, table);
+        Assert.Equal([null, null, table, null], [await TableOf(over), await TableOf(later), await TableOf(first), await TableOf(unplanned)]);
+
+        _world.Told.Clear();
+        await Played(table);
+        Assert.Equal(SessionState.Played, (await Session(first, _lira)).State);
+        Assert.Equal(SessionState.Planned, (await Session(later)).State);
+        Assert.DoesNotContain(first, (await _world.Ok(_lira, new GetUpcomingSessionsQuery { Take = 10 })).Select(s => s.Id));
+        Assert.Empty(await _world.Data(d => d.Jobs.Where(j => j.SubjectId == first).ToListAsync()));
+        Assert.Contains((_lira, "schedule"), _world.Told);
+
+        // Brought again: nothing else is marked.
+        await Played(table);
+        Assert.Equal([SessionState.Played, SessionState.Planned], [(await Session(first)).State, (await Session(later)).State]);
+
+        // The next evening of the same plan is the next table's.
+        var next = Guid.NewGuid();
+        await Link(plan, next);
+        Assert.Equal((table, next), (await TableOf(first), await TableOf(later)));
+    }
+
+    [Fact]
+    public async Task AnotherPlanAtTheTable_TakesTheLinkAway_EvenWithNothingPlannedForIt()
+    {
+        var (plan, other) = (Guid.NewGuid(), Guid.NewGuid());
+        var id = await _world.Ok(_gm, Plan(plan: plan));
+        var table = Guid.NewGuid();
+        await Link(plan, table);
+        await Link(other, table);
+        Assert.Null(await TableOf(id));
+
+        await Link(plan, table);
+        var otherId = await _world.Ok(_gm, Plan(Friday.AddDays(2), plan: other));
+        await Link(other, table);
+        Assert.Equal((null, table), (await TableOf(id), await TableOf(otherId)));
+        await Played(table);
+        Assert.Equal((SessionState.Planned, SessionState.Played), ((await Session(id)).State, (await Session(otherId)).State));
+    }
+
+    // Review of wave 3: a plan chosen at a table by mistake and taken off must not leave its evening to be marked played.
+    [Fact]
+    public async Task APlanTakenOffTheTable_TakesItsLinkAway_AndLinksNothingElse()
+    {
+        var plan = Guid.NewGuid();
+        var id = await _world.Ok(_gm, Plan(plan: plan));
+        var unplanned = await _world.Ok(_gm, Plan(Friday.AddDays(-1)));
+        var (table, otherTable) = (Guid.NewGuid(), Guid.NewGuid());
+        var played = await _world.Ok(_gm, Plan(Friday.AddDays(7), plan: Guid.NewGuid()));
+        await _world.Data(async d =>
+        {
+            var session = await d.PlannedSessions.SingleAsync(s => s.Id == played);
+            session.Link(table);
+            session.MarkPlayed();
+            await d.SaveChangesAsync(default);
+        });
+        var elsewhere = await _world.Ok(_gm, Plan(Friday.AddDays(14), plan: plan));
+        await Link(plan, table);
+        await _world.Data(async d =>
+        {
+            (await d.PlannedSessions.SingleAsync(s => s.Id == elsewhere)).Link(otherTable);
+            await d.SaveChangesAsync(default);
+        });
+
+        await Link(null, table);
+        Assert.Equal([null, null, table, otherTable], [await TableOf(id), await TableOf(unplanned), await TableOf(played), await TableOf(elsewhere)]);
+
+        await Played(table);
+        Assert.Equal([SessionState.Planned, SessionState.Planned], [(await Session(id)).State, (await Session(unplanned)).State]);
+        Assert.Contains(id, (await _world.Ok(_lira, new GetUpcomingSessionsQuery { Take = 10 })).Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task AnEmptyPlanId_IsRefused_NoneIsNot()
+    {
+        var id = await _world.Ok(_gm, Plan());
+        Assert.Equal("validation.failed", await _world.No(_gm, new SetSessionPlanCommand { Id = id, PlanId = Guid.Empty }));
+        Assert.Equal("validation.failed", await _world.No(_gm, Plan(plan: Guid.Empty)));
+        Assert.Equal("validation.failed", await _world.No(_gm, new LinkGameSessionCommand { CampaignId = _campaign, PlanId = Guid.Empty, GameSessionId = Guid.NewGuid() }));
+        await _world.Ok(_gm, new SetSessionPlanCommand { Id = id, PlanId = null });
+    }
+
+    [Fact]
+    public async Task AGameThatRanOverItsTime_KeepsItsSession_WhenThePlanIsOpenedAgain()
+    {
+        var plan = Guid.NewGuid();
+        var tonight = await _world.Ok(_gm, Plan(Now.AddHours(1), plan: plan));
+        var friday = await _world.Ok(_gm, Plan(plan: plan));
+        var table = Guid.NewGuid();
+        await Link(plan, table);
+        Pass(TimeSpan.FromHours(6));
+        await Link(plan, table);
+        Assert.Equal((table, null), (await TableOf(tonight), await TableOf(friday)));
+    }
+
+    [Fact]
+    public async Task OnlyWhoRunsTheGame_LinksATable_ACoMasterWithoutTheSchedulesRightToo()
+    {
+        var plan = Guid.NewGuid();
+        var co = await _world.User("Eldwin");
+        _world.Campaigns[_campaign].Members.Add(new(co, "co_master", Permissions: ["session.lead"]));
+        var stranger = await _world.User("Zefir");
+        var id = await _world.Ok(_gm, Plan(plan: plan));
+
+        Assert.Equal("permission.denied", await _world.No(_lira, new LinkGameSessionCommand { CampaignId = _campaign, PlanId = plan, GameSessionId = Guid.NewGuid() }));
+        Assert.Equal("campaign.not-found", await _world.No(stranger, new LinkGameSessionCommand { CampaignId = _campaign, PlanId = plan, GameSessionId = Guid.NewGuid() }));
+        Assert.Null(await TableOf(id));
+
+        var table = Guid.NewGuid();
+        await Link(plan, table, co);
+        Assert.Equal(table, await TableOf(id));
+    }
+
+    [Fact]
+    public async Task APlayedSession_IsNotChangedAnsweredNudgedRestoredOrGivenAnotherPlan_ThoughItsDateIsAhead()
+    {
+        var plan = Guid.NewGuid();
+        var id = await _world.Ok(_gm, Plan(plan: plan));
+        var table = Guid.NewGuid();
+        await Link(plan, table);
+        await Played(table);
+        var seen = await Session(id);
+        Assert.True(seen.StartsAt > Now);
+
+        Assert.Equal("schedule.session-over", await _world.No(_gm, Change(seen, place: "Стол")));
+        Assert.Equal("schedule.session-over", await _world.No(_lira, new AnswerSessionCommand { Id = id, Answer = AnswerKind.Going }));
+        Assert.Equal("schedule.session-over", await _world.No(_gm, new NudgeSessionCommand { Id = id }));
+        Assert.Equal("schedule.session-over", await _world.No(_gm, new RestoreSessionCommand { Id = id }));
+        Assert.Equal("schedule.session-over", await _world.No(_gm, new SetSessionPlanCommand { Id = id, PlanId = Guid.NewGuid() }));
+        // Cancel takes the planned ones only: a played one stays played.
+        await _world.Ok(_gm, new CancelSessionCommand { Id = id });
+        Assert.Equal((SessionState.Played, plan), ((await Session(id)).State, (await Session(id)).PlanId));
     }
 }

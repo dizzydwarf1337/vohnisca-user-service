@@ -16,7 +16,7 @@ public record SessionView(
     Guid Id, Guid CampaignId, string Campaign, string Title, string Notes, string Place,
     DateTime StartsAt, int Minutes, string TimeZone, int? MinPlayers, int? AnswerHours, DateTime? AnswerBy,
     SessionState State, string? CancelReason, SeriesView? Series, Guid PlannedBy, bool CanPlan, bool CanCancel, bool CanRemind,
-    AnswerKind? MyAnswer, string? MyComment, AnswerView[] Answers, DateTime? NudgedAt);
+    AnswerKind? MyAnswer, string? MyComment, AnswerView[] Answers, DateTime? NudgedAt, Guid? PlanId);
 
 public record VoteView(Guid UserId, VoteKind Vote);
 
@@ -44,7 +44,9 @@ public static class Views
                 People(s.Party, people).Select(p => s.Answers.FirstOrDefault(a => a.UserId == p.Id) is { } said
                     ? new AnswerView(p, said.Kind, said.Comment, said.AnsweredAt)
                     : new AnswerView(p, null, null, null)).ToArray(),
-                s.NudgedAt);
+                s.NudgedAt,
+                // The plan is the game masters' secret; a co-master sees it without schedule.plan too.
+                s.Party.Member(userId)?.Role is MemberRole.Master or MemberRole.CoMaster ? s.PlanId : null);
         }).ToArray();
     }
 

@@ -7,6 +7,7 @@ public class PlanSessionCommandValidator : TermsValidator<PlanSessionCommand, Gu
     public PlanSessionCommandValidator()
     {
         RuleFor(x => x.CampaignId).NotEmpty();
+        RuleFor(x => x.PlanId).NotEqual(Guid.Empty);
         When(x => x.Repeat is not null, () =>
         {
             RuleFor(x => x.Repeat!.Kind).IsInEnum();
