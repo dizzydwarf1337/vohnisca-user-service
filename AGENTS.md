@@ -19,7 +19,7 @@
 - Сборка: `dotnet build vohnisca-user-service/vohnisca-user-service.sln`
 - Тесты: `dotnet test vohnisca-user-service/vohnisca-user-service.sln` (точечно `--filter <TestName>`). `Tests` — без
   внешних сервисов; `Tests.Integration` поднимает PostgreSQL сам (Testcontainers) или берёт готовый из
-  `VOHNISCA_TEST_POSTGRES` и делает в нём свою временную базу. CI — `.github/workflows/ci.yml`.
+  `VOHNISCA_TEST_POSTGRES` и делает в нём свою временную базу. CI нет.
 
 ## Эталон
 - Команда: `vohnisca-user-service/Application/Commands/User/Users/UpdateUserData/`.
