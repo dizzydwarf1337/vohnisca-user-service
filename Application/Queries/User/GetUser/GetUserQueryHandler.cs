@@ -33,12 +33,16 @@ public class GetUserQueryHandler(IUserData data) : IRequestHandler<GetUserQuery,
                 .Select(r => (Guid?)r.Id).FirstOrDefaultAsync(cancellationToken)
             : null;
 
+        var ratings = await data.RatingsOf(user.Id, viewer, cancellationToken);
+        UserRating? Shown(UserRating? rating) => closed && rating is not { CanVote: true } ? null : rating;
+
         return new GetUserQuery.User(
             user.Id, user.UserName, closed ? string.Empty : user.Bio, user.ProfilePicturePath, user.CreatedAt,
             relation == UserRelation.Friend, closed, relation, requestId, canRequest,
             StatsVisible: relation == UserRelation.Self || !closed && !user.UserSettings.HideStats,
             // When a person is here is for their friends.
             IsOnline: close && Presence.IsOnline(user),
-            LastSeen: close ? Presence.LastSeen(user) : null);
+            LastSeen: close ? Presence.LastSeen(user) : null,
+            Ratings: new UserRatings(Shown(ratings.Gm), Shown(ratings.Player)));
     }
 }

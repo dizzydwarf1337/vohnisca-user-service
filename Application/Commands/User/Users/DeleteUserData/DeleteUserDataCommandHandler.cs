@@ -40,6 +40,8 @@ public class DeleteUserDataCommandHandler(IUserData data, IPublishEndpoint publi
         data.NotificationSettings.RemoveRange(await data.NotificationSettings.Where(s => s.UserId == id).ToListAsync(cancellationToken));
         data.NotificationEvents.RemoveRange(await data.NotificationEvents.Where(e => e.UserId == id).ToListAsync(cancellationToken));
         data.UserBlocks.RemoveRange(await data.UserBlocks.Where(b => b.BlockerId == id || b.BlockedId == id).ToListAsync(cancellationToken));
+        // What they thought of others goes too: nobody is left to take it back.
+        data.UserVotes.RemoveRange(await data.UserVotes.Where(v => v.VoterId == id || v.TargetId == id).ToListAsync(cancellationToken));
         data.PlayedSessions.RemoveRange(await data.PlayedSessions.Where(p => p.UserId == id).ToListAsync(cancellationToken));
         data.TableSeats.RemoveRange(await data.TableSeats.Where(s => s.UserId == id).ToListAsync(cancellationToken));
         await LeaveSchedule(id, cancellationToken);

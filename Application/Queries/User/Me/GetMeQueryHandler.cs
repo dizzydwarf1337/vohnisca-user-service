@@ -31,6 +31,7 @@ public class GetMeQueryHandler(IUserData data) : IRequestHandler<GetMeQuery, Eit
             return Refusal.MeNotFound;
 
         return new GetMeQuery.Result(id, me.UserName, me.Email, me.Bio, me.ProfilePicturePath, me.CreatedAt, me.IsPrivate,
-            me.Notifications > 0, me.Messages > 0, me.Online, me.Friends, me.Requests, me.Notifications, me.Messages);
+            me.Notifications > 0, me.Messages > 0, me.Online, me.Friends, me.Requests, me.Notifications, me.Messages,
+            await data.RatingsOf(id, id, cancellationToken));
     }
 }

@@ -34,6 +34,18 @@
       "reason"
     ]
   },
+  "community.not-played-together": {
+    "en": "Only those who have played a session together rate each other",
+    "args": []
+  },
+  "community.own-not-rated": {
+    "en": "You cannot rate yourself",
+    "args": []
+  },
+  "community.wrong-vote": {
+    "en": "A vote is 1, -1 or 0",
+    "args": []
+  },
   "friend-request.already-decided": {
     "en": "Request was accepted or rejected",
     "args": []

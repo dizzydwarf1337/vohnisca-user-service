@@ -14,6 +14,7 @@ public interface IUserData
     DbSet<User> Users { get; }
     DbSet<FriendRequest> FriendRequests { get; }
     DbSet<UserBlock> UserBlocks { get; }
+    DbSet<UserVote> UserVotes { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<NotificationSettings> NotificationSettings { get; }
     DbSet<NotificationEvent> NotificationEvents { get; }

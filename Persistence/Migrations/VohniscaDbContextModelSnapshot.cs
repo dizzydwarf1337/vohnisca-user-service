@@ -970,6 +970,27 @@ namespace Persistence.Migrations
                     b.ToTable("UserBlocks");
                 });
 
+            modelBuilder.Entity("Domain.Models.Users.UserVote", b =>
+                {
+                    b.Property<Guid>("VoterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("integer");
+
+                    b.HasKey("VoterId", "TargetId", "Role");
+
+                    b.HasIndex("TargetId");
+
+                    b.ToTable("UserVotes");
+                });
+
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.InboxState", b =>
                 {
                     b.Property<long>("Id")
@@ -1387,6 +1408,21 @@ namespace Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Blocked");
+                });
+
+            modelBuilder.Entity("Domain.Models.Users.UserVote", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("VoterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.OutboxMessage", b =>

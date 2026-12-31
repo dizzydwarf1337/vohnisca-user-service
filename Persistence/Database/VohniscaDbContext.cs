@@ -26,6 +26,7 @@ public class VohniscaDbContext : DbContext, IUserData
     public DbSet<NotificationEvent> NotificationEvents { get; set; }
     public DbSet<FriendRequest> FriendRequests { get; set; }
     public DbSet<UserBlock> UserBlocks { get; set; }
+    public DbSet<UserVote> UserVotes { get; set; }
     public DbSet<PlayedSession> PlayedSessions { get; set; }
     public DbSet<TableSeat> TableSeats { get; set; }
 
@@ -53,6 +54,7 @@ public class VohniscaDbContext : DbContext, IUserData
         modelBuilder.ApplyConfiguration(new ConfigureNotificationEvents());
         modelBuilder.ApplyConfiguration(new ConfigureFriendRequests());
         modelBuilder.ApplyConfiguration(new ConfigureUserBlocks());
+        modelBuilder.ApplyConfiguration(new ConfigureUserVotes());
         modelBuilder.ApplyConfiguration(new ConfigurePlay());
         modelBuilder.ApplyConfiguration(new ConfigurePlay.Seats());
 
