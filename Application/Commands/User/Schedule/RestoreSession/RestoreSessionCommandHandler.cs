@@ -23,7 +23,8 @@ public class RestoreSessionCommandHandler(IUserData data, Herald herald, TimePro
             return Refusal.Denied(ScheduleRights.Cancel);
         if (session.State == SessionState.Planned)
             return Unit.Default;
-        if (session.StartsAt <= now)
+        // Restore brings back a cancelled one only: played is not taken back, and it may be earlier than its date.
+        if (session.State == SessionState.Played || session.StartsAt <= now)
             return Refusal.SessionOver;
 
         session.Restore();

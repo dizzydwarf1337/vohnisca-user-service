@@ -24,7 +24,8 @@ public class ChangeSessionCommandHandler(IUserData data, Herald herald, TimeProv
             return Refusal.Denied(ScheduleRights.Plan);
         if (session.State == SessionState.Cancelled)
             return Refusal.SessionCancelled;
-        if (session.StartsAt <= now)
+        // Played may be earlier than its date.
+        if (session.State == SessionState.Played || session.StartsAt <= now)
             return Refusal.SessionOver;
         var startsAt = command.StartsAt.UtcDateTime;
         if (startsAt <= now)

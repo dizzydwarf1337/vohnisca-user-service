@@ -49,6 +49,9 @@ public class ConfigureSchedule :
         builder.Ignore(s => s.EndsAt).Ignore(s => s.AnswerBy);
         builder.ComplexProperty(s => s.Terms, Terms);
         builder.HasIndex(s => new { s.CampaignId, s.StartsAt });
+        builder.HasIndex(s => new { s.CampaignId, s.PlanId });
+        // session-played names only the table.
+        builder.HasIndex(s => s.GameSessionId);
         builder.HasOne(s => s.Party).WithMany().HasForeignKey(s => s.CampaignId);
         builder.HasOne(s => s.Series).WithMany().HasForeignKey(s => s.SeriesId).OnDelete(DeleteBehavior.SetNull);
         builder.HasMany(s => s.Answers).WithOne().HasForeignKey(a => a.SessionId);

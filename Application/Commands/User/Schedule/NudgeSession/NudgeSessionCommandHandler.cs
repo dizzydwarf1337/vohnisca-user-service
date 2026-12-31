@@ -24,7 +24,8 @@ public class NudgeSessionCommandHandler(IUserData data, Herald herald, TimeProvi
             return Refusal.Denied(ScheduleRights.Remind);
         if (session.State == SessionState.Cancelled)
             return Refusal.SessionCancelled;
-        if (session.StartsAt <= now)
+        // Played may be earlier than its date.
+        if (session.State == SessionState.Played || session.StartsAt <= now)
             return Refusal.SessionOver;
         if (now - session.NudgedAt < NotOftener)
             return Refusal.NudgedRecently;

@@ -23,6 +23,11 @@ public class PlannedSession
     // Goes up with every change: a calendar takes the newer one.
     public int Revision { get; private set; }
 
+    // Of the campaign service (a plan) and the session service (a table), so no foreign keys. Not in Terms: a series would copy them.
+    public Guid? PlanId { get; private set; }
+    // The table that plays it: its session-played marks this one played.
+    public Guid? GameSessionId { get; private set; }
+
     public List<SessionAnswer> Answers { get; init; } = [];
 
     public DateTime EndsAt => StartsAt.AddMinutes(Terms.Minutes);
@@ -52,6 +57,23 @@ public class PlannedSession
     public void Restore()
     {
         (State, CancelReason) = (SessionState.Planned, null);
+        Revision++;
+    }
+
+    // The Revision stays in these: the calendar shows neither the plan nor the table.
+    // A table linked for another plan doesn't play this one.
+    public void SetPlan(Guid? planId)
+    {
+        if (PlanId == planId) return;
+        (PlanId, GameSessionId) = (planId, null);
+    }
+
+    public void Link(Guid? gameSessionId) => GameSessionId = gameSessionId;
+
+    // Goes up: a calendar that has the evening takes the played one as a change of it.
+    public void MarkPlayed()
+    {
+        State = SessionState.Played;
         Revision++;
     }
 

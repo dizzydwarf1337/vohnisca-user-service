@@ -21,8 +21,8 @@ public class AnswerSessionCommandHandler(IUserData data, Herald herald, TimeProv
             return Refusal.SessionNotFound;
         if (session.State == SessionState.Cancelled)
             return Refusal.SessionCancelled;
-        // One may still be late until the end.
-        if (session.EndsAt <= now)
+        // One may still be late until the end, unless it was played before its date.
+        if (session.State == SessionState.Played || session.EndsAt <= now)
             return Refusal.SessionOver;
 
         var changed = false;

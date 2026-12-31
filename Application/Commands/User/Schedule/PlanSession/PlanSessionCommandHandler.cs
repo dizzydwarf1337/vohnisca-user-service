@@ -38,6 +38,7 @@ public class PlanSessionCommandHandler(IUserData data, CampaignBook book, Herald
             await data.Plan(series, now, cancellationToken);
         }
         else sessions = [PlannedSession.Of(party.CampaignId, userId, command.Terms(), startsAt, command.TimeZone, now)];
+        sessions[0].SetPlan(command.PlanId);
 
         // Whoever plans it comes to it.
         foreach (var session in sessions)

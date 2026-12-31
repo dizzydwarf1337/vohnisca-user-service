@@ -546,8 +546,14 @@ namespace Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("GameSessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("NudgedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("PlannedBy")
                         .HasColumnType("uuid");
@@ -600,7 +606,11 @@ namespace Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GameSessionId");
+
                     b.HasIndex("SeriesId");
+
+                    b.HasIndex("CampaignId", "PlanId");
 
                     b.HasIndex("CampaignId", "StartsAt");
 
