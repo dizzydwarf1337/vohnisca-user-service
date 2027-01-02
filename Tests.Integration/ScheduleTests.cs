@@ -499,6 +499,12 @@ public class ScheduleTests : IAsyncLifetime
         Assert.Equal([60, 1440], settings.ReminderLeads);
         Assert.Equal("validation.failed", await _world.No(_lira, new UpdateSettingsCommand { ReminderLeads = [7] }));
         Assert.Equal("validation.failed", await _world.No(_lira, new UpdateSettingsCommand { Locale = "xx" }));
+        Assert.Equal("validation.failed", await _world.No(_lira, new UpdateSettingsCommand { Locale = "it" }));
+        foreach (var locale in new[] { "en", "ru", "es", "fr", "de", "pl" })
+        {
+            await _world.Ok(_lira, new UpdateSettingsCommand { Locale = locale });
+            Assert.Equal(locale, (await _world.Ok(_lira, new GetSettingsQuery())).Locale);
+        }
         await _world.Ok(_lira, new UpdateSettingsCommand { ReminderLeads = [] });
         Assert.Empty((await _world.Ok(_lira, new GetSettingsQuery())).ReminderLeads);
     }

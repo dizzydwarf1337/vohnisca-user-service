@@ -6,7 +6,7 @@ namespace Application.Commands.User.Settings.UpdateSettings;
 
 public class UpdateSettingsCommandValidator : AbstractValidator<UpdateSettingsCommand>
 {
-    public static readonly string[] Locales = ["en", "ru"];
+    public static readonly string[] Locales = ["en", "ru", "es", "fr", "de", "pl"];
 
     public UpdateSettingsCommandValidator()
     {
